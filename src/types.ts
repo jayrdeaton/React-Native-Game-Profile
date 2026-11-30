@@ -2,7 +2,7 @@
 // am I this round" - deliberately nothing else. An app that needs more (a key/control scheme, a
 // stats bucket, anything else keyed by profile id) extends this shape on its own, in its own
 // storage layer, and structural typing carries it straight through every component here that only
-// ever reads these five fields - no wrapper or adapter needed on the app's side.
+// ever reads these fields - no wrapper or adapter needed on the app's side.
 export interface Profile {
   id: string
   name: string
@@ -11,6 +11,9 @@ export interface Profile {
   // one emoji, or up to MAX_TAG_LENGTH plain characters (see profilesValidation.ts's isValidTag).
   // Can be empty (no tag yet), which just falls back to a generic icon wherever it's shown.
   tag: string
+  // Kept at the top of every list of profiles (favorites.ts). Part of the shared roster, like the rest, so it's marked once for
+  // every game on the device. Absent until it's first marked.
+  favorite?: boolean
   createdAt: number
   updatedAt: number
 }

@@ -90,6 +90,21 @@ describe('ProfilesScreen', () => {
     expect(props.headerLeft.props.iconColor).toBe('#FFFFFF')
   })
 
+  it("forwards a star's press straight through, and draws no star without onFavorite", () => {
+    const onFavorite = jest.fn()
+    renderScreen({ onFavorite })
+    lastManagerProps().onFavorite('a', true)
+    expect(onFavorite).toHaveBeenCalledWith('a', true)
+
+    renderScreen()
+    expect(lastManagerProps().onFavorite).toBeUndefined()
+  })
+
+  it("hands ProfilesManager the roster's width cap", () => {
+    renderScreen({ maxContentWidth: 640 })
+    expect(lastManagerProps().maxContentWidth).toBe(640)
+  })
+
   it('fg/titleVariant overrides are forwarded straight through to ProfilesManager', () => {
     renderScreen({ fg: '#123123', titleVariant: 'titleLarge' })
 

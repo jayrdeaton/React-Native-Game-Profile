@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { EditProfileColorsContext, SectionLabel } from './EditProfileSection'
 import { IdentityChip } from './IdentityChip'
+import { CONTENT_SIDE, DONE_GUTTER, FIRST_LINE_HEIGHT, FIRST_LINE_TOP, landscapeSide } from './landscapePage'
 import { useProfileSwatchRenderer } from './ProfileColorContext'
 import { isValidTag, MAX_PROFILE_NAME_LENGTH } from './profilesValidation'
 import { drawSwatch, SwatchLayer } from './SwatchLayer'
@@ -18,8 +19,6 @@ export const EDIT_CHIP_SIZE = 96
 // The form is held to a column this wide in a wide window (a browser), centered: name and tag fields
 // stretched across a desktop read as one long line, and the color grid as a strip.
 export const EDIT_FORM_MAX_WIDTH = 480
-// The screen's side padding, as the roster's (ProfilesManager's `content`).
-const SIDE_PADDING = 20
 // The color grid's swatches: never smaller than SWATCH_MIN (a fingertip), never bigger than
 // SWATCH_MAX (a phone's 5 across would be 59), at least SWATCH_MIN_GAP apart.
 export const SWATCH_MIN = 34
@@ -118,12 +117,20 @@ interface EditProfileProps {
 // grid on the screen, not in a popover), and Delete Profile at the bottom for a saved profile.
 // Return goes Name to Tag, and Tag's Return finishes. Presentational: EditProfileScreen holds the
 // drafts and the saving. Not exported from index.ts.
+//
+// In a landscape window there is no header band, as on the roster and hud's BaseStatsScreen (see
+// landscapePage.ts): the back arrow and Done stand in the window's corners and the form between them
+// runs the window's whole height. Its title shares the chip's row, at the chip's left, where a line
+// of its own would leave the fields lower than the band did. One element tree either way, so turning
+// the phone remounts no field.
 export function EditProfile({ isNew, draftName, onNameChange, draftTag, onTagChange, draftColor, onColorChange, startColor, onDone, onDelete, extra, fg, fgMuted, titleVariant, colorPreview }: EditProfileProps) {
   const { colors } = useAutoPaperTheme()
   const insets = useSafeAreaInsets()
   // The title in the game's own lettering, as the roster's (ProfilesManager).
   const { title: lettering } = useLettering()
-  const { width: windowWidth } = useWindowDimensions()
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions()
+  const landscape = windowWidth > windowHeight
+  const side = landscape ? landscapeSide(windowWidth, insets, DONE_GUTTER) : null
   const textColors = useMemo(() => ({ fg, fgMuted }), [fg, fgMuted])
   const register = useFocusChain()
   const name = register()
@@ -137,17 +144,24 @@ export function EditProfile({ isNew, draftName, onNameChange, draftTag, onTagCha
   const preview = colorPreview ?? ((hex: string) => hex)
   // The grid's width before it has measured itself (the window less the padding, up to the form's
   // column), so its first frame is already laid out; onLayout corrects it inside a narrower host.
-  const estimatedWidth = Math.min(EDIT_FORM_MAX_WIDTH, windowWidth - 2 * SIDE_PADDING - insets.left - insets.right)
+  const sideLeft = side ?? CONTENT_SIDE + insets.left
+  const sideRight = side ?? CONTENT_SIDE + insets.right
+  const estimatedWidth = Math.min(EDIT_FORM_MAX_WIDTH, windowWidth - sideLeft - sideRight)
+  // Two lines beside the chip if it needs them (a wide lettering, large text): the row is the chip's
+  // height anyway.
+  const title = (
+    <Text variant={titleVariant} style={[landscape ? styles.titleBeside : styles.title, { color: fg }, lettering]} numberOfLines={landscape ? 2 : 1}>
+      {isNew ? 'New Profile' : 'Edit Profile'}
+    </Text>
+  )
 
   return (
     <View style={styles.screen}>
-      <View style={[styles.header, { paddingTop: 8 + insets.top, paddingLeft: 8 + insets.left, paddingRight: 8 + insets.right }]}>
+      <View style={[styles.header, landscape && styles.corners, { paddingTop: 8 + insets.top, paddingLeft: 8 + insets.left, paddingRight: 8 + insets.right }]} pointerEvents={landscape ? 'box-none' : undefined}>
         {/* The back arrow ProfilesScreen draws, in the same place as the roster's headerLeft, so the
         corner holds still as the roster gives way to this screen. */}
         <IconButton icon='arrow-left' iconColor={fg} size={24} onPress={onDone} accessibilityLabel='Back' />
-        <Text variant={titleVariant} style={[styles.title, { color: fg }, lettering]} numberOfLines={1}>
-          {isNew ? 'New Profile' : 'Edit Profile'}
-        </Text>
+        {!landscape && title}
         <Button mode='text' onPress={onDone} textColor={colors.primary} labelStyle={styles.doneLabel} style={styles.done} accessibilityLabel='Done'>
           Done
         </Button>
@@ -156,10 +170,12 @@ export function EditProfile({ isNew, draftName, onNameChange, draftTag, onTagCha
       {/* Keeps the focused field above the keyboard; a tap on a swatch while a field is focused picks
       it on the first tap (keyboardShouldPersistTaps) instead of only dropping the keyboard. */}
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.screen}>
-        <FadingScrollView style={styles.screen} contentContainerStyle={[styles.content, { paddingBottom: 32 + insets.bottom, paddingLeft: SIDE_PADDING + insets.left, paddingRight: SIDE_PADDING + insets.right }]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps='handled'>
+        <FadingScrollView style={[styles.screen, landscape && { marginTop: insets.top }]} contentContainerStyle={[styles.content, landscape && styles.contentTop, { paddingBottom: 32 + insets.bottom, paddingLeft: sideLeft, paddingRight: sideRight }]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps='handled'>
           <View style={styles.form}>
-            <View style={styles.chip}>
+            <View style={[styles.chip, landscape && styles.chipRow]}>
+              {landscape && <View style={styles.chipSide}>{title}</View>}
               <IdentityChip color={drawn} tag={tagInvalid ? '' : draftTag} icon='account' size={EDIT_CHIP_SIZE} />
+              {landscape && <View style={styles.chipSide} />}
             </View>
 
             <View style={styles.section}>
@@ -262,8 +278,33 @@ const styles = StyleSheet.create({
     paddingBottom: 4,
     paddingTop: 8
   },
+  // The title at the chip's left, and as much at its right, so the chip stays in the middle.
+  chipRow: {
+    alignItems: 'flex-start',
+    flexDirection: 'row',
+    gap: 12,
+    paddingTop: 0
+  },
+  // As tall as the back arrow, whose line the title is on.
+  chipSide: {
+    flex: 1,
+    justifyContent: 'center',
+    minHeight: FIRST_LINE_HEIGHT
+  },
   content: {
     flexGrow: 1
+  },
+  contentTop: {
+    paddingTop: FIRST_LINE_TOP
+  },
+  // Over the form between them: the header's place in the tree is before the form's.
+  corners: {
+    justifyContent: 'space-between',
+    left: 0,
+    position: 'absolute',
+    right: 0,
+    top: 0,
+    zIndex: 1
   },
   delete: {
     alignSelf: 'center',
@@ -326,8 +367,12 @@ const styles = StyleSheet.create({
   tagInput: {
     width: 120
   },
+  // Upright, the header's middle: Done is at its far end.
   title: {
     flex: 1,
+    fontWeight: 'bold'
+  },
+  titleBeside: {
     fontWeight: 'bold'
   }
 })

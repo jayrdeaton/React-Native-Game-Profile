@@ -1,11 +1,12 @@
-import { useAutoPaperTheme } from '@rific/auto-paper'
+import { FadingScrollView, useAutoPaperTheme } from '@rific/auto-paper'
 import { Button, IconButton } from '@rific/feedback-press'
 import { useToast } from '@rific/toaster'
 import { ConfirmDialog, useLettering } from '@tastic/hud/chrome'
 import { act, render } from '@testing-library/react'
 import { createRef } from 'react'
-import { View } from 'react-native'
+import { useWindowDimensions, View } from 'react-native'
 import { Text, TextInput } from 'react-native-paper'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { EDIT_CHIP_SIZE, EDIT_FORM_MAX_WIDTH, editSwatches, gridColumns, gridLayout, NAME_HINT, SWATCH_MAX, SWATCH_MIN, SWATCH_MIN_GAP, TAG_HINT } from '../EditProfile'
 import { EditProfileScreen, EditProfileScreenHandle, EditProfileScreenProps, NEW_PROFILE_ID } from '../EditProfileScreen'
@@ -282,6 +283,84 @@ describe('EditProfileScreen: opening', () => {
 
     expect(onBack).toHaveBeenCalledTimes(1)
     expect(onSave).not.toHaveBeenCalled()
+  })
+})
+
+// hud's BaseStatsScreen's page in a window wider than tall (landscapePage.ts): no header band.
+describe('EditProfileScreen: in a landscape window', () => {
+  const turn = (width: number, height: number, insets = { top: 0, bottom: 0, left: 0, right: 0 }) => {
+    jest.mocked(useWindowDimensions).mockReturnValue({ width, height, scale: 3, fontScale: 1 })
+    jest.mocked(useSafeAreaInsets).mockReturnValue(insets)
+  }
+  const children = (props: any): any[] => [props.children].flat().filter(Boolean)
+  // The View the back arrow is drawn in.
+  const header = () => findLastProps(mockView, (props) => children(props).some((child) => child.props?.accessibilityLabel === 'Back'))
+  // The chip's row.
+  const chipRow = () => findLastProps(mockView, (props) => children(props).some((child) => child.props?.size === EDIT_CHIP_SIZE))
+  const content = () => flat((FadingScrollView as unknown as jest.Mock).mock.lastCall![0].contentContainerStyle)
+  const scroller = () => flat((FadingScrollView as unknown as jest.Mock).mock.lastCall![0].style)
+
+  afterEach(() => turn(402, 874))
+
+  it("stands the back arrow and Done in the window's corners, with no title between them", () => {
+    turn(874, 402)
+    renderScreen()
+
+    expect(flat(header().style)).toMatchObject({ position: 'absolute', top: 0, left: 0, right: 0, justifyContent: 'space-between', zIndex: 1 })
+    expect(header().pointerEvents).toBe('box-none')
+    expect(children(header()).map((child) => child.props.accessibilityLabel)).toEqual(['Back', 'Done'])
+  })
+
+  it("draws the title at the chip's left, on the arrow's line, with the chip still in the middle", () => {
+    turn(874, 402)
+    renderScreen()
+
+    const [title, chip, end] = children(chipRow())
+    expect(flat(chipRow().style)).toMatchObject({ flexDirection: 'row', alignItems: 'flex-start' })
+    expect(flattenText(title)).toBe('New Profile')
+    expect(chip.props.size).toBe(EDIT_CHIP_SIZE)
+    expect(flat(title.props.style)).toMatchObject({ flex: 1, minHeight: 40, justifyContent: 'center' })
+    expect(flat(end.props.style).flex).toBe(1)
+    expect(content().paddingTop).toBe(14)
+  })
+
+  it('keeps the header band upright, the title between the arrow and Done, and the chip alone', () => {
+    renderScreen()
+
+    expect(flat(header().style).position).toBeUndefined()
+    expect(children(header()).map(flattenText).join('')).toBe('New ProfileDone')
+    expect(children(chipRow())).toHaveLength(1)
+    expect(content().paddingTop).toBeUndefined()
+    expect(content()).toMatchObject({ paddingLeft: 20, paddingRight: 20 })
+  })
+
+  it("keeps the form clear of both corners and each side's inset, the same on both sides", () => {
+    turn(874, 402, { top: 0, bottom: 21, left: 62, right: 34 })
+    renderScreen()
+    expect(content()).toMatchObject({ paddingLeft: 92 + 62, paddingRight: 92 + 62 })
+
+    // The grid's first frame is worked out for the width that leaves.
+    turn(640, 360)
+    renderScreen()
+    const width = 640 - 2 * 92
+    expect(flat(lastGrid().style).rowGap).toBeCloseTo(gridLayout(width, gridColumns(width, lastSwatches().length)).gap)
+  })
+
+  it('starts under the status bar where there is one, so nothing scrolls beneath it', () => {
+    turn(1180, 820, { top: 24, bottom: 20, left: 0, right: 0 })
+    renderScreen()
+    expect(scroller().marginTop).toBe(24)
+    expect(flat(header().style).paddingTop).toBe(8 + 24)
+  })
+
+  // Turning the phone mid-edit: the same fields in the same places, so nothing typed is lost.
+  it('keeps what was typed when the window turns', () => {
+    const { rerender, props } = renderScreen()
+    act(() => lastTextInputProps('Name').onChangeText('Kid'))
+    turn(874, 402)
+    rerender(<EditProfileScreen {...props} />)
+    expect(lastTextInputProps('Name').value).toBe('Kid')
+    expect(lastChipProps().tag).toBe('K')
   })
 })
 

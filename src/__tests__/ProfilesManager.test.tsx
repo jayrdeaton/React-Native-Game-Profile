@@ -1,8 +1,10 @@
 import { FadingScrollView, useAutoPaperTheme } from '@rific/auto-paper'
-import { TouchableRipple } from '@rific/feedback-press'
+import { IconButton, TouchableRipple } from '@rific/feedback-press'
 import { useLettering } from '@tastic/hud/chrome'
 import { act, render } from '@testing-library/react'
+import { useWindowDimensions, View } from 'react-native'
 import { Text } from 'react-native-paper'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { NEW_PROFILE_ID } from '../EditProfileScreen'
 import { ProfileChip } from '../ProfileChip'
@@ -128,6 +130,74 @@ describe('ProfilesManager', () => {
     expect(mockTouchableRipple.mock.calls.map(([props]) => flattenText((props as any).children))).toEqual(['Alice', 'Bob', 'Charlie', 'New Profile'])
   })
 
+  // Jay, 2026-11-30: 20 nieces and nephews on one phone, his own family's at the top.
+  describe('favorites', () => {
+    const jay = createProfile({ id: 'j', name: 'Jay', favorite: true })
+    const kid = createProfile({ id: 'k', name: 'Kid', favorite: true })
+    const amy = createProfile({ id: 'a', name: 'Amy' })
+    const nora = createProfile({ id: 'n', name: 'Nora', favorite: false })
+    const flat = (style: any): Record<string, any> => (Array.isArray(style) ? style.reduce((merged: Record<string, any>, part: any) => ({ ...merged, ...flat(part) }), {}) : style || {})
+    const rowNames = () => mockProfileChip.mock.calls.map(([props]) => (props as any).profile.name)
+    const dividers = () => (View as unknown as jest.Mock).mock.calls.map(([props]) => flat(props.style)).filter((style) => style.height === 1)
+    const stars = () => (IconButton as unknown as jest.Mock).mock.calls.map(([props]) => props)
+    const star = (label: string) => stars().findLast((props) => props.accessibilityLabel === label)
+
+    beforeEach(() => jest.useFakeTimers())
+    afterEach(() => jest.useRealTimers())
+
+    it('come first, everyone else under a hairline in the text color, New Profile last', () => {
+      renderManager({ profiles: [nora, kid, amy, jay], onFavorite: jest.fn() })
+
+      expect(rowNames()).toEqual(['Jay', 'Kid', 'Amy', 'Nora'])
+      expect(dividers()).toEqual([expect.objectContaining({ backgroundColor: '#000000', opacity: 0.2 })])
+      expect(flattenText((mockTouchableRipple.mock.calls.at(-1)![0] as any).children)).toBe('New Profile')
+    })
+
+    it('draw no line with none of them, or nothing else', () => {
+      const { unmount } = renderManager({ profiles: [amy, nora], onFavorite: jest.fn() })
+      unmount()
+      renderManager({ profiles: [jay, kid], onFavorite: jest.fn() })
+      expect(dividers()).toEqual([])
+    })
+
+    it('are marked and unmarked by the star at the end of a row', () => {
+      const { onEdit } = renderManager({ profiles: [amy, jay], onFavorite: jest.fn() })
+      expect(star('Remove Jay from favorites').icon).toBe('star')
+      expect(star('Add Amy to favorites').icon).toBe('star-outline')
+      // None on New Profile.
+      expect(stars()).toHaveLength(2)
+
+      const onFavorite = jest.fn()
+      renderManager({ profiles: [amy, jay], onFavorite })
+      star('Add Amy to favorites').onPress()
+      expect(onFavorite).toHaveBeenLastCalledWith('a', true)
+      jest.advanceTimersByTime(1000)
+      star('Remove Jay from favorites').onPress()
+      expect(onFavorite).toHaveBeenLastCalledWith('j', false)
+      expect(onEdit).not.toHaveBeenCalled()
+    })
+
+    // The starred row leaves for the other group at once, so the second tap lands on whoever came up there.
+    it('take no second press from a double tap', () => {
+      const onFavorite = jest.fn()
+      renderManager({ profiles: [amy, nora], onFavorite })
+      star('Add Amy to favorites').onPress()
+      jest.advanceTimersByTime(200)
+      star('Add Nora to favorites').onPress()
+      expect(onFavorite).toHaveBeenCalledTimes(1)
+
+      jest.advanceTimersByTime(101)
+      star('Add Nora to favorites').onPress()
+      expect(onFavorite).toHaveBeenLastCalledWith('n', true)
+    })
+
+    it('keep their order in a game with no stars of its own', () => {
+      renderManager({ profiles: [amy, jay] })
+      expect(rowNames()).toEqual(['Jay', 'Amy'])
+      expect(stars()).toEqual([])
+    })
+  })
+
   // The Settings sheet's and the Achievements screen's edge fade, so every scrolling screen in the fleet reads the same.
   it('scrolls its rows in a FadingScrollView with no indicator', () => {
     renderManager({ profiles: [createProfile({ id: 'a', name: 'Alice' })] })
@@ -201,6 +271,77 @@ describe('ProfilesManager', () => {
 
       const lettered = mockText.mock.calls.map(([props]) => props as any).filter((props) => [props.style].flat(Infinity).some((entry: any) => entry?.fontFamily === 'Orbitron_700Bold'))
       expect(lettered.map((props) => flattenText(props.children))).toEqual(['Profiles'])
+    })
+  })
+
+  // hud's BaseStatsScreen's page in a window wider than tall (landscapePage.ts): no header band.
+  describe('in a landscape window', () => {
+    const flat = (style: any): Record<string, any> => (Array.isArray(style) ? style.reduce((merged: Record<string, any>, part: any) => ({ ...merged, ...flat(part) }), {}) : style || {})
+    const turn = (width: number, height: number, insets = { top: 0, bottom: 0, left: 0, right: 0 }) => {
+      jest.mocked(useWindowDimensions).mockReturnValue({ width, height, scale: 3, fontScale: 1 })
+      jest.mocked(useSafeAreaInsets).mockReturnValue(insets)
+    }
+    const scroller = () => {
+      const props = (FadingScrollView as unknown as jest.Mock).mock.lastCall![0]
+      return { box: flat(props.style), content: flat(props.contentContainerStyle), first: [props.children].flat()[0] }
+    }
+    // The View headerLeft is drawn in.
+    const header = () => (View as unknown as jest.Mock).mock.calls.map(([props]) => props).filter((props) => [props.children].flat().some((child: any) => flattenText(child) === 'BACK'))
+    const BACK = <Text>BACK</Text>
+
+    afterEach(() => turn(402, 874))
+
+    it("stands headerLeft in the window's corner, and draws the title as the roster's first line", () => {
+      turn(874, 402)
+      renderManager({ headerLeft: BACK })
+
+      expect(flat(header().at(-1).style)).toMatchObject({ position: 'absolute', top: 0, left: 0, zIndex: 1 })
+      expect(header().at(-1).pointerEvents).toBe('box-none')
+      expect([header().at(-1).children].flat().map(flattenText).join('')).toBe('BACK')
+      expect(flattenText(scroller().first)).toBe('Profiles')
+      expect(scroller().content.paddingTop).toBe(14)
+    })
+
+    it('keeps the header band upright, its title beside headerLeft', () => {
+      renderManager({ headerLeft: BACK })
+
+      expect(flat(header().at(-1).style).position).toBeUndefined()
+      expect([header().at(-1).children].flat().map(flattenText).join('')).toBe('BACKProfiles')
+      expect(flattenText(scroller().first)).not.toContain('Profiles')
+      expect(scroller().content).toMatchObject({ paddingHorizontal: 20 })
+      expect(scroller().content.paddingTop).toBeUndefined()
+    })
+
+    it("keeps the roster clear of the corner and each side's inset, the same on both sides", () => {
+      turn(874, 402, { top: 0, bottom: 21, left: 62, right: 34 })
+      renderManager({ headerLeft: BACK })
+      expect(scroller().content.paddingHorizontal).toBe(60 + 62)
+
+      // With nothing in the corner, the content's own padding.
+      renderManager()
+      expect(scroller().content.paddingHorizontal).toBe(20 + 62)
+    })
+
+    it('caps the roster at maxContentWidth, centered, in a landscape window only', () => {
+      turn(1180, 820)
+      renderManager({ headerLeft: BACK, maxContentWidth: 640 })
+      expect(scroller().content.paddingHorizontal).toBe((1180 - 640) / 2 + 20)
+
+      // Too narrow for the cap to matter: the corner's gutter.
+      turn(667, 375)
+      renderManager({ headerLeft: BACK, maxContentWidth: 640 })
+      expect(scroller().content.paddingHorizontal).toBe(60)
+
+      turn(820, 1180)
+      renderManager({ headerLeft: BACK, maxContentWidth: 640 })
+      expect(scroller().content.paddingHorizontal).toBe(20)
+    })
+
+    it('starts under the status bar where there is one, so nothing scrolls beneath it', () => {
+      turn(1180, 820, { top: 24, bottom: 20, left: 0, right: 0 })
+      renderManager({ headerLeft: BACK })
+      expect(scroller().box.marginTop).toBe(24)
+      expect(flat(header().at(-1).style).paddingTop).toBe(8 + 24)
     })
   })
 })

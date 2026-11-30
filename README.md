@@ -18,6 +18,7 @@ interface Profile {
   name: string
   color: string
   tag: string
+  favorite?: boolean
   createdAt: number
   updatedAt: number
 }
@@ -31,7 +32,12 @@ see its own doc comment for why that component is generic over your own `Profile
 
 ## What's in here
 
-- **`Profile`**: the base identity type described above.
+- **`Profile`**: the base identity type described above. `favorite` keeps a profile at the top of every
+  list; it's part of the shared roster like the rest, so it's marked once for every app on the device.
+- **`groupProfiles(profiles)`**: the one order every list of profiles has, as `{ favorites, others }`
+  (a `ProfileGroups`), each alphabetical by name, the profiles handed back as they came. `ProfilePicker`
+  and `ProfilesManager` draw the favorites, a divider (with both groups only) and then the rest; use it
+  for a list of your own, such as a stats screen's player menu.
 - **`isValidProfile` / `isValidTag`**: hand-rolled validators (no RN import, so they stay usable in
   plain-Node contexts like Jest without touching `react-native-paper`/`@rific/auto-paper`'s own
   RN-touching barrels). `isValidTag` accepts an empty tag, up to `MAX_TAG_LENGTH` (3) plain
@@ -60,7 +66,7 @@ see its own doc comment for why that component is generic over your own `Profile
   `onSelect(profile | null)`; `nullLabel` (default `'Player'`) and `nullIcon` (default
   `'account-off-outline'`) relabel the null row. `caption` (0.29.0+) is a small line over the trigger's
   label naming the seat, as `OptionPicker`'s: "Player" over a guest's or a profile's name, read before
-  it ("PLAYER, AMY"). Profiles are listed alphabetically by name.
+  it ("PLAYER, AMY"). Favorites are listed first, with a divider under them, each group alphabetical by name.
   `takenId` disables one other seat's profile in the list; `takenIds`
   (an array) disables several, for a lobby with more than two seats, and never disables the
   picker's own selection, so you can pass every seated id. Placement props (both optional, see "Fake-rotated frames" below):
@@ -79,8 +85,9 @@ see its own doc comment for why that component is generic over your own `Profile
   the button give way in a row too narrow for it: its label is cut off with an ellipsis while the
   chip and chevron keep their size, and it never gets narrower than those. With room it lays out as
   before. `OptionPicker` takes the same `triggerStyle`. Also exports
-  `getProfilePickerContentSize(profileCount, hasManageRow?, colorSection?)` - the popover's
-  `ProfilePickerContentSize` (`{ width, height }`), for sizing your own placement hook.
+  `getProfilePickerContentSize(profiles, hasManageRow?, colorSection?)` - the popover's
+  `ProfilePickerContentSize` (`{ width, height }`), for sizing your own placement hook: given the
+  profiles it counts the divider under the favorites too, given a bare count, rows only.
 - **`OptionPicker`**: `ProfilePicker`'s chip button and popover for a seat with no profile, such as
   a CPU seat's difficulty levels, so that seat is the same one control as a player's. The button
   leads with a chip in `color` showing `icon` (a robot, say), then the selected option's label and a
@@ -102,15 +109,22 @@ see its own doc comment for why that component is generic over your own `Profile
   `getOptionPickerContentSize(options, colorSection?)` is its popover's `{ width, height }`: pass
   the options themselves to count their dividers and size it for the tallest page (a group's back
   row and options), or a bare count for rows only.
-- **`ProfilesManager`**: the roster: a chip and name per profile, alphabetically, with New Profile
-  last. Tapping a row calls `onEdit(profileId)` with its id, and New Profile calls it with
+- **`ProfilesManager`**: the roster: a chip and name per profile, the favorites first and everyone else
+  under a hairline, each alphabetical, with New Profile last. Tapping a row calls `onEdit(profileId)` with its id, and New Profile calls it with
   `NEW_PROFILE_ID` (`'new'`): wire it to a push of your edit route (see "Routed screens" below), the
-  same way hud's Settings takes `onShowProfiles`. Nothing is edited on the list. No navigation of its
+  same way hud's Settings takes `onShowProfiles`. Nothing is edited on the list but a favorite: with
+  `onFavorite(profileId, favorite)` each row ends in a star that calls it (save it with
+  `profilesActions.update({ id, patch: { favorite } })`); without it there are no stars, and the order
+  still follows what another app marked. No navigation of its
   own (no router, no back button) - a host app renders it as a routed screen's body. Optional
   `ProfilesManagerProps`: `headerLeft` (a node rendered before the "Profiles" title, e.g. a back
-  button), `fg` (the text color, black/white by appearance when omitted) and `titleVariant` (a Paper
+  button), `fg` (the text color, black/white by appearance when omitted), `titleVariant` (a Paper
   text variant, default `'headlineSmall'`, with a game's title lettering laid over it: see "A game's
-  own lettering").
+  own lettering") and `maxContentWidth` (a cap on the roster's width in a landscape window only,
+  centered). In a window wider than tall there is no header band, as on `@tastic/hud`'s
+  `BaseStatsScreen` (0.41): `headerLeft` stands in the window's corner and the roster runs the window's
+  whole height beside it, the title its first line. Cap it with `maxContentWidth`, not a column of your
+  own, which would bring `headerLeft` in from the corner.
 - **`EditProfileScreen`**: one profile's own screen, for your edit route to render with the route's
   id: a back arrow and the title (Edit Profile, or New Profile) with Done on the right, the profile's
   chip big at the top as it will look, then **Name** (with a hint: "Only friends you invite online see
@@ -125,7 +139,10 @@ see its own doc comment for why that component is generic over your own `Profile
   changed (an empty name, or a saved profile left as it was, saves nothing) and only once, so a new
   profile is never made twice. A color off `@rific/auto-paper`'s palette (a new profile's
   `defaultColor`, or a profile's saved color) leads the grid, picked, so another can be tried and the
-  original picked again; the form is held to a 480pt column in a wide window. `EditProfileScreenProps`:
+  original picked again; the form is held to a 480pt column in a wide window. In a window wider than
+  tall there is no header band: the back arrow and Done stand in the window's corners, and the form runs
+  its whole height between them, the title at the chip's left (give the screen the whole window, not a
+  capped column). `EditProfileScreenProps`:
   `profileId` (a profile's id, or `NEW_PROFILE_ID`; an id the roster doesn't have leaves at once
   through `onBack`, saving nothing), `profiles` (render the screen once the roster has loaded),
   `defaultColor` (a new profile's color, required), `onCreate(patch)` and `onSave(id, patch)` (a
@@ -149,7 +166,7 @@ see its own doc comment for why that component is generic over your own `Profile
   `'danger'` for its badge, `testID`).
 - **`ProfilesScreen`**: the routed-screen shell around `ProfilesManager`: the container `View`,
   theme-derived background/foreground and a back button (see "Routed screens" below). Takes
-  `profiles`, `onEdit` and `onBack`, plus optional `fg`, `bg` and `titleVariant`
+  `profiles`, `onEdit` and `onBack`, plus optional `onFavorite`, `fg`, `bg`, `titleVariant` and `maxContentWidth`
   (`ProfilesScreenProps`).
 - **`readSharedProfiles` / `saveSharedProfiles` / `subscribeSharedProfiles` / `isSharedProfileStoreAvailable`**: an *optional*
   cross-app roster, shared between multiple apps of yours via a native iOS App Group (same Apple
@@ -226,15 +243,16 @@ using `getProfilePickerContentSize` so the two can't drift:
 
 ```tsx
 const open = host.openId === `${idPrefix}-profile`
-const { width, height } = getProfilePickerContentSize(profiles.length, !!onManage)
+const { width, height } = getProfilePickerContentSize(profiles, !!onManage)
 const placement = useMyRotatedAlign(open, width, height) // returns a ProfilePickerAlignResult
 
 <ProfilePicker idPrefix={idPrefix} host={host} profiles={profiles} /* ... */ alignOverride={placement} />
 ```
 
-`getProfilePickerContentSize(profileCount, hasManageRow = false)` returns `{ width, height }`: 220
+`getProfilePickerContentSize(profiles, hasManageRow = false)` returns `{ width, height }`: 220
 wide, and `8 * 2 + (profileCount + 1 + (hasManageRow ? 1 : 0)) * 36` tall (the null/"guest" row, one
-row per profile, and the Manage row when `onManage` is passed), or with a color section (pass the same
+row per profile, and the Manage row when `onManage` is passed), plus 9 for the divider under the
+favorites (not counted from a bare `profileCount`), or with a color section (pass the same
 object the picker gets) the taller of its two pages: that list plus the Color row (48 with a
 caption, 36 without) and its 9pt divider, or the color page (a 36pt back row and the swatches, 187
 for 20 colors), plus the padding.
@@ -312,7 +330,7 @@ so a host app plugs the reducer(s) into whatever store it already has:
 - **`profilesActions` / `profilesReducer` / `createProfileRecord`**: the base roster as a reducer:
   `add`/`update`/`remove`/`setAll` actions, plus `createProfileRecord(input)` to mint a complete
   `Profile` (id + timestamps) ready to dispatch via `profilesActions.add`. `add(profile)` appends
-  it, `update({ id, patch })` (an `UpdateProfilePayload`, `patch` being any of `name`/`color`/`tag`)
+  it, `update({ id, patch })` (an `UpdateProfilePayload`, `patch` being any of `name`/`color`/`tag`/`favorite`)
   merges the patch and stamps `updatedAt`, `remove(id)` drops one, and `setAll(profiles)` replaces
   the roster. `createProfileRecord` takes a `CreateProfileInput` (`{ name, color, tag }`).
 - **`createProfileExtensionSlice<TExtension>(namespace)`**: a factory for a host app's own

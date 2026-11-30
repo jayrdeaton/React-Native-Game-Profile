@@ -133,6 +133,8 @@ const textChildrenOf = (call: unknown) => (call as [{ children?: unknown }])[0].
 const findText = (children: unknown) => mockText.mock.calls.find((call) => textChildrenOf(call) === children)?.[0] as { style?: unknown[] } | undefined
 const findIcon = (source: string) => mockIcon.mock.calls.find((call) => (call[0] as { source?: string }).source === source)?.[0] as { color?: string } | undefined
 const pressOf = (call: unknown) => (call as [{ onPress?: () => void }])[0].onPress
+// The menu's 1pt lines.
+const dividers = () => mockView.mock.calls.map(([props]) => ([(props as { style?: unknown }).style].flat(9) as (Record<string, unknown> | undefined)[]).reduce<Record<string, unknown>>((merged, part) => ({ ...merged, ...part }), {})).filter((style) => style.height === 1)
 const styleOf = (call: unknown) => (call as [{ style?: unknown[] }])[0].style
 // The one View ProfilePicker attaches the trigger ref to - the only `collapsable={false}` View it
 // renders. (React 19 hands `ref` to a function component as an ordinary prop, so the shared View
@@ -233,6 +235,26 @@ describe('ProfilePicker', () => {
       renderPicker({ host: makeHost(TRIGGER_ID) })
       const order = mockProfileChip.mock.calls.map((call) => (call[0] as { profile: Profile }).profile.name)
       expect(order).toEqual(['Amy', 'Mike', 'Zoe'])
+    })
+
+    it('leads with the favorites, a divider under them, and is sized for it', () => {
+      const profiles = [{ ...ZOE, favorite: true }, AMY, MIKE]
+      renderPicker({ host: makeHost(TRIGGER_ID), profiles })
+      expect(mockProfileChip.mock.calls.map((call) => (call[0] as { profile: Profile }).profile.name)).toEqual(['Zoe', 'Amy', 'Mike'])
+      expect(dividers()).toEqual([expect.objectContaining({ backgroundColor: '#123456' })])
+      expect(mockUseAutoAlign.mock.lastCall![2]).toBe(16 + 4 * 36 + 9)
+      // A count can't know who's a favorite: rows only.
+      expect(getProfilePickerContentSize(profiles).height).toBe(16 + 4 * 36 + 9)
+      expect(getProfilePickerContentSize(profiles.length).height).toBe(16 + 4 * 36)
+    })
+
+    it('draws no divider with no favorites, or nothing but favorites', () => {
+      const { unmount } = renderPicker({ host: makeHost(TRIGGER_ID) })
+      expect(dividers()).toEqual([])
+      unmount()
+      renderPicker({ host: makeHost(TRIGGER_ID), profiles: PROFILES.map((p) => ({ ...p, favorite: true })) })
+      expect(dividers()).toEqual([])
+      expect(mockUseAutoAlign.mock.lastCall![2]).toBe(16 + 4 * 36)
     })
 
     it('does not mutate the profiles array it was given', () => {

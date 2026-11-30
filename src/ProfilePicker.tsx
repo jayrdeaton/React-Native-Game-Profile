@@ -1,11 +1,12 @@
 import { getContrastColor } from '@rific/auto-paper'
 import { TouchableRipple } from '@rific/feedback-press'
 import type { PopoverHost } from '@tastic/hud/chrome'
-import { useMemo } from 'react'
+import { Fragment, useMemo } from 'react'
 import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native'
 import { Icon, Text } from 'react-native-paper'
 
-import { IconRow, pickerContentSize, PickerMenu, pickerMenuStyles, type ProfilePickerAlignResult, type ProfilePickerColorSection, type ProfilePickerContentSize } from './PickerMenu'
+import { groupProfiles, hasFavoritesDivider } from './favorites'
+import { IconRow, MenuDivider, pickerContentSize, PickerMenu, pickerMenuStyles, type ProfilePickerAlignResult, type ProfilePickerColorSection, type ProfilePickerContentSize } from './PickerMenu'
 import { ProfileChip } from './ProfileChip'
 import { useProfileColorPreview } from './ProfileColorContext'
 import { Profile } from './types'
@@ -23,9 +24,12 @@ export type { ProfilePickerAlignResult, ProfilePickerColorSection, ProfilePicker
 // estimate, not a pixel-exact measurement) - exported
 // so a host supplying its own placement through `alignOverride` can size that placement hook (its
 // own useAutoAlign/useZoneClampedAlign call) to match the popover it is actually positioning,
-// instead of copying these constants and drifting whenever they change here.
-export function getProfilePickerContentSize(profileCount: number, hasManageRow = false, colorSection?: Pick<ProfilePickerColorSection, 'swatches' | 'caption'>): ProfilePickerContentSize {
-  return pickerContentSize(profileCount + 1 + (hasManageRow ? 1 : 0), colorSection)
+// instead of copying these constants and drifting whenever they change here. Given the profiles
+// themselves it counts the divider under the favorites too; given a count, rows only.
+export function getProfilePickerContentSize(profiles: number | readonly Profile[], hasManageRow = false, colorSection?: Pick<ProfilePickerColorSection, 'swatches' | 'caption'>): ProfilePickerContentSize {
+  const profileCount = typeof profiles === 'number' ? profiles : profiles.length
+  const dividerCount = typeof profiles !== 'number' && hasFavoritesDivider(groupProfiles(profiles)) ? 1 : 0
+  return pickerContentSize(profileCount + 1 + (hasManageRow ? 1 : 0), colorSection, dividerCount)
 }
 
 interface ProfilePickerProps<P extends Profile> {
@@ -123,11 +127,14 @@ export function ProfilePicker<P extends Profile>({ idPrefix, host, profiles, sel
   const fg = dark ? '#FFFFFF' : '#000000'
 
   const selectedProfile = profiles.find((p) => p.id === selectedId) ?? null
-  // Alphabetical - this is the list that sees the most real use, so it's the one that benefits
-  // most from staying scannable once there are more than a handful of saved profiles.
-  const sortedProfiles = useMemo(() => [...profiles].sort((a, b) => a.name.localeCompare(b.name)), [profiles])
+  // The favorites, then everyone else under a divider, each alphabetical - this is the list that sees
+  // the most real use, so it's the one that benefits most from staying scannable once there are more
+  // than a handful of saved profiles.
+  const groups = useMemo(() => groupProfiles(profiles), [profiles])
+  const sortedProfiles = [...groups.favorites, ...groups.others]
+  const dividerBefore = hasFavoritesDivider(groups) ? groups.others[0] : null
   // Null row + each saved profile + (if passed) the manage row.
-  const contentSize = getProfilePickerContentSize(profiles.length, !!onManage, colorSection)
+  const contentSize = getProfilePickerContentSize(profiles, !!onManage, colorSection)
   // `takenId` exactly as before; a `takenIds` entry skips this picker's own selection.
   const isTaken = (profileId: string) => profileId === takenId || (profileId !== selectedId && !!takenIds?.includes(profileId))
 
@@ -171,25 +178,28 @@ export function ProfilePicker<P extends Profile>({ idPrefix, host, profiles, sel
         const selected = selectedId === profile.id
         const rowColor = colorPreview ? colorPreview(profile.color) : profile.color
         return (
-          <TouchableRipple key={profile.id} disabled={taken} onPress={() => handleSelectExisting(profile)} style={[pickerMenuStyles.row, selected && { backgroundColor: rowColor }]}>
-            <View style={[pickerMenuStyles.rowInner, taken && pickerMenuStyles.rowDisabled]}>
-              {/* Unfilled on a selected row - its own background already fills with the
-              profile's color, so a second circle behind the tag would just be a redundant badge
-              where every other selected row in the app has plain icon+text instead. */}
-              <ProfileChip profile={profile} filled={!selected} />
-              <Text
-                style={[
-                  pickerMenuStyles.rowLabel,
-                  {
-                    color: selected ? getContrastColor(rowColor) : fg
-                  }
-                ]}
-                numberOfLines={1}
-              >
-                {profile.name}
-              </Text>
-            </View>
-          </TouchableRipple>
+          <Fragment key={profile.id}>
+            {profile === dividerBefore && <MenuDivider color={color} />}
+            <TouchableRipple disabled={taken} onPress={() => handleSelectExisting(profile)} style={[pickerMenuStyles.row, selected && { backgroundColor: rowColor }]}>
+              <View style={[pickerMenuStyles.rowInner, taken && pickerMenuStyles.rowDisabled]}>
+                {/* Unfilled on a selected row - its own background already fills with the
+                profile's color, so a second circle behind the tag would just be a redundant badge
+                where every other selected row in the app has plain icon+text instead. */}
+                <ProfileChip profile={profile} filled={!selected} />
+                <Text
+                  style={[
+                    pickerMenuStyles.rowLabel,
+                    {
+                      color: selected ? getContrastColor(rowColor) : fg
+                    }
+                  ]}
+                  numberOfLines={1}
+                >
+                  {profile.name}
+                </Text>
+              </View>
+            </TouchableRipple>
+          </Fragment>
         )
       })}
     </PickerMenu>

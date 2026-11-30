@@ -3,7 +3,7 @@ import { createActionCreator } from './createActionCreator'
 
 export interface UpdateProfilePayload {
   id: string
-  patch: Partial<Pick<Profile, 'name' | 'color' | 'tag'>>
+  patch: Partial<Pick<Profile, 'name' | 'color' | 'tag' | 'favorite'>>
 }
 
 // setAll: full-replace, for hydrating from resolveInitialProfiles or a remote refresh
