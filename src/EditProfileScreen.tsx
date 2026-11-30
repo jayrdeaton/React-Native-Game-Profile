@@ -24,6 +24,7 @@ export interface ProfileEditPatch {
   name: string
   color: string
   tag: string
+  favorite: boolean
 }
 
 export interface EditProfileScreenHandle {
@@ -100,6 +101,7 @@ export function EditProfileScreen({ profileId, profiles, defaultColor, onCreate,
   const [draftName, setDraftName] = useState(() => profile?.name ?? '')
   const [draftColor, setDraftColor] = useState(() => profile?.color ?? defaultColor)
   const [draftTag, setDraftTag] = useState(() => profile?.tag ?? '')
+  const [draftFavorite, setDraftFavorite] = useState(() => profile?.favorite === true)
   // The color the profile had as the screen opened (see EditProfile's editSwatches).
   const [startColor] = useState(() => profile?.color ?? defaultColor)
   // Whether the tag has been typed into: once it has, editing the name stops overwriting it (see
@@ -119,15 +121,15 @@ export function EditProfileScreen({ profileId, profiles, defaultColor, onCreate,
     const name = draftName.trim()
     if (!name) return
     const tagValid = isValidTag(draftTag)
-    const patch = { color: draftColor, name, tag: tagValid ? draftTag : '' }
-    if (profile && patch.name === profile.name && patch.color === profile.color && patch.tag === profile.tag) return
+    const patch = { color: draftColor, favorite: draftFavorite, name, tag: tagValid ? draftTag : '' }
+    if (profile && patch.name === profile.name && patch.color === profile.color && patch.tag === profile.tag && patch.favorite === (profile.favorite === true)) return
     finished.current = true
     // Only reachable through a tag loaded from storage (clampTag keeps the field from typing its way
     // into one): the field has shown it as an error, and this says why it didn't stick.
     if (draftTag && !tagValid) showErrorToast('Invalid tag', 'Use up to 3 letters or a single emoji')
     if (isNew) onCreate(patch)
     else onSave(profileId, patch)
-  }, [missing, draftName, draftTag, draftColor, profile, isNew, profileId, onCreate, onSave, showErrorToast])
+  }, [missing, draftName, draftTag, draftColor, draftFavorite, profile, isNew, profileId, onCreate, onSave, showErrorToast])
 
   // Saves as the screen goes, however it goes (a swipe back, Android's back button, the browser's
   // back): through a ref to the latest save, so the effect runs its cleanup on unmount only, not on
@@ -180,7 +182,7 @@ export function EditProfileScreen({ profileId, profiles, defaultColor, onCreate,
 
   return (
     <View style={[styles.container, { backgroundColor: bg }]}>
-      {!missing && <EditProfile isNew={isNew} draftName={draftName} onNameChange={handleNameChange} draftTag={draftTag} onTagChange={handleTagChange} draftColor={draftColor} onColorChange={setDraftColor} startColor={startColor} onDone={handleDone} onDelete={profile ? () => setConfirmingDelete(true) : undefined} extra={profile && sections ? sections(profile) : undefined} fg={fg} fgMuted={fgMuted} titleVariant={titleVariant} colorPreview={colorPreview} />}
+      {!missing && <EditProfile isNew={isNew} draftName={draftName} onNameChange={handleNameChange} draftTag={draftTag} onTagChange={handleTagChange} draftColor={draftColor} onColorChange={setDraftColor} startColor={startColor} draftFavorite={draftFavorite} onFavoriteChange={setDraftFavorite} onDone={handleDone} onDelete={profile ? () => setConfirmingDelete(true) : undefined} extra={profile && sections ? sections(profile) : undefined} fg={fg} fgMuted={fgMuted} titleVariant={titleVariant} colorPreview={colorPreview} />}
 
       {/* hud's ConfirmDialog, the one confirm card every app in the fleet uses (Jay, 2026-10-15: one
         look for every dialog), destructive. */}

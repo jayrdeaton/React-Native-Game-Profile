@@ -1,7 +1,7 @@
 import { FadingScrollView, useAutoPaperTheme } from '@rific/auto-paper'
-import { IconButton, TouchableRipple } from '@rific/feedback-press'
+import { TouchableRipple } from '@rific/feedback-press'
 import { useLettering } from '@tastic/hud/chrome'
-import { ReactNode, useMemo, useRef } from 'react'
+import { ReactNode, useMemo } from 'react'
 import { StyleSheet, useWindowDimensions, View } from 'react-native'
 import { Icon, Text } from 'react-native-paper'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -15,9 +15,6 @@ import { Profile } from './types'
 // Shared by the New Profile row's own dashed circle and every profile row's own ProfileChip - one
 // size for every circle on this screen, rather than each picking its own.
 const CHIP_SIZE = 40
-// How long after a star the others take no press: the row a star was pressed on leaves for the other
-// group at once, and a double tap's second press would star whoever has come up under the finger.
-const STAR_GUARD_MS = 300
 
 // react-native-paper's own MD3 Text variant names - mirrored locally rather than importing its
 // internal VariantProp/MD3TypescaleKey (not exported from the package's public entry point), same
@@ -30,10 +27,6 @@ export interface ProfilesManagerProps {
   // NEW_PROFILE_ID for New Profile. The game pushes its edit route (`/profile/<id>`), which renders
   // EditProfileScreen with that id - the same way hud's Settings takes `onShowProfiles`.
   onEdit: (profileId: string) => void
-  // Marks a profile as a favorite (`true`) or not, from the star at the end of its row: save it as the
-  // profile's `favorite` (profilesActions.update). Favorites lead every list, so without this the rows
-  // have no star but the order still follows what another game marked.
-  onFavorite?: (profileId: string, favorite: boolean) => void
   // Rendered inline, before the "Profiles" title, in the header row (in a landscape window in the
   // corner, beside the page) - a plain rendering slot, not an onBack-style callback: this component
   // doesn't know or care that it's a back button, only that the host wants something shown there.
@@ -56,7 +49,8 @@ type Row = { kind: 'profile'; profile: Profile } | { kind: 'divider' } | { kind:
 const profileRow = (profile: Profile): Row => ({ kind: 'profile', profile })
 
 // The profile roster: a chip and name per profile, the favorites first and everyone else under a
-// hairline (see favorites.ts), New Profile last. A row's star marks a favorite. Tapping a row
+// hairline (see favorites.ts), New Profile last. A favorite's row ends in a star, a mark and not a
+// button: it's set on the profile's own screen, as everything about it is. Tapping a row
 // opens that profile's Edit Profile screen through `onEdit`, which the game wires to its navigation
 // (Jay, 2026-11-20: a real screen, with its own transition, address and back gestures; it was a swap
 // inside this component for a few hours the same day). No navigation of its own: data in
@@ -66,7 +60,7 @@ const profileRow = (profile: Profile): Row => ({ kind: 'profile', profile })
 // In a landscape window there is no header band, as on hud's BaseStatsScreen (see landscapePage.ts):
 // headerLeft stands in the window's corner and the roster beside it runs the window's whole height,
 // the title its first line. One element tree either way, so turning the phone remounts no row.
-export function ProfilesManager({ profiles, onEdit, onFavorite, headerLeft, fg: fgOverride, titleVariant = 'headlineSmall', maxContentWidth }: ProfilesManagerProps) {
+export function ProfilesManager({ profiles, onEdit, headerLeft, fg: fgOverride, titleVariant = 'headlineSmall', maxContentWidth }: ProfilesManagerProps) {
   const { dark } = useAutoPaperTheme()
   const insets = useSafeAreaInsets()
   // The title in the game's own lettering (hud's LetteringProvider: a pack's titleStyle), laid over
@@ -79,14 +73,6 @@ export function ProfilesManager({ profiles, onEdit, onFavorite, headerLeft, fg: 
 
   const groups = useMemo(() => groupProfiles(profiles), [profiles])
   const rows: Row[] = [...groups.favorites.map(profileRow), ...(hasFavoritesDivider(groups) ? [{ kind: 'divider' } as const] : []), ...groups.others.map(profileRow), { kind: 'new' }]
-
-  const starredAt = useRef(0)
-  const handleStar = (profile: Profile) => {
-    const now = Date.now()
-    if (now - starredAt.current < STAR_GUARD_MS) return
-    starredAt.current = now
-    onFavorite?.(profile.id, !profile.favorite)
-  }
 
   const title = (
     <Text variant={titleVariant} style={[styles.title, { color: fg }, lettering]}>
@@ -128,20 +114,16 @@ export function ProfilesManager({ profiles, onEdit, onFavorite, headerLeft, fg: 
           // before it's confirmed.
           const { profile } = row
           const favorite = profile.favorite === true
-          // The star is the row's neighbor, not its child: a button inside a button is out of a screen
-          // reader's reach.
           return (
-            <View key={profile.id} style={styles.profileRow}>
-              <TouchableRipple onPress={() => onEdit(profile.id)} style={[styles.row, styles.rowFill]} accessibilityRole='button'>
-                <View style={styles.rowInner}>
-                  <ProfileChip profile={profile} size={CHIP_SIZE} />
-                  <Text variant='bodyLarge' style={[styles.rowName, { color: fg }]} numberOfLines={1}>
-                    {profile.name}
-                  </Text>
-                </View>
-              </TouchableRipple>
-              {onFavorite && <IconButton icon={favorite ? 'star' : 'star-outline'} iconColor={fg} size={24} onPress={() => handleStar(profile)} style={[styles.star, !favorite && styles.starOff]} accessibilityLabel={favorite ? `Remove ${profile.name} from favorites` : `Add ${profile.name} to favorites`} />}
-            </View>
+            <TouchableRipple key={profile.id} onPress={() => onEdit(profile.id)} style={styles.row} accessibilityRole='button' accessibilityLabel={favorite ? `${profile.name}, favorite` : profile.name}>
+              <View style={styles.rowInner}>
+                <ProfileChip profile={profile} size={CHIP_SIZE} />
+                <Text variant='bodyLarge' style={[styles.rowName, { color: fg }]} numberOfLines={1}>
+                  {profile.name}
+                </Text>
+                {favorite && <Icon source='star' size={20} color={fg} />}
+              </View>
+            </TouchableRipple>
           )
         })}
       </FadingScrollView>
@@ -184,11 +166,6 @@ const styles = StyleSheet.create({
     borderStyle: 'dashed',
     borderWidth: 2
   },
-  profileRow: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: 4
-  },
   row: {
     borderRadius: 8,
     paddingVertical: 8
@@ -200,9 +177,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     width: CHIP_SIZE
   },
-  rowFill: {
-    flex: 1
-  },
   rowInner: {
     alignItems: 'center',
     flexDirection: 'row',
@@ -213,12 +187,6 @@ const styles = StyleSheet.create({
   },
   screen: {
     flex: 1
-  },
-  star: {
-    margin: 0
-  },
-  starOff: {
-    opacity: 0.5
   },
   title: {
     flexShrink: 1,

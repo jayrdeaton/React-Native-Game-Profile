@@ -1,9 +1,9 @@
 import { FadingScrollView, useAutoPaperTheme } from '@rific/auto-paper'
-import { IconButton, TouchableRipple } from '@rific/feedback-press'
+import { TouchableRipple } from '@rific/feedback-press'
 import { useLettering } from '@tastic/hud/chrome'
 import { act, render } from '@testing-library/react'
 import { useWindowDimensions, View } from 'react-native'
-import { Text } from 'react-native-paper'
+import { Icon, Text } from 'react-native-paper'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { NEW_PROFILE_ID } from '../EditProfileScreen'
@@ -139,14 +139,10 @@ describe('ProfilesManager', () => {
     const flat = (style: any): Record<string, any> => (Array.isArray(style) ? style.reduce((merged: Record<string, any>, part: any) => ({ ...merged, ...flat(part) }), {}) : style || {})
     const rowNames = () => mockProfileChip.mock.calls.map(([props]) => (props as any).profile.name)
     const dividers = () => (View as unknown as jest.Mock).mock.calls.map(([props]) => flat(props.style)).filter((style) => style.height === 1)
-    const stars = () => (IconButton as unknown as jest.Mock).mock.calls.map(([props]) => props)
-    const star = (label: string) => stars().findLast((props) => props.accessibilityLabel === label)
-
-    beforeEach(() => jest.useFakeTimers())
-    afterEach(() => jest.useRealTimers())
+    const stars = () => (Icon as unknown as jest.Mock).mock.calls.map(([props]) => props).filter((props) => String(props.source).startsWith('star'))
 
     it('come first, everyone else under a hairline in the text color, New Profile last', () => {
-      renderManager({ profiles: [nora, kid, amy, jay], onFavorite: jest.fn() })
+      renderManager({ profiles: [nora, kid, amy, jay] })
 
       expect(rowNames()).toEqual(['Jay', 'Kid', 'Amy', 'Nora'])
       expect(dividers()).toEqual([expect.objectContaining({ backgroundColor: '#000000', opacity: 0.2 })])
@@ -154,47 +150,21 @@ describe('ProfilesManager', () => {
     })
 
     it('draw no line with none of them, or nothing else', () => {
-      const { unmount } = renderManager({ profiles: [amy, nora], onFavorite: jest.fn() })
+      const { unmount } = renderManager({ profiles: [amy, nora] })
       unmount()
-      renderManager({ profiles: [jay, kid], onFavorite: jest.fn() })
+      renderManager({ profiles: [jay, kid] })
       expect(dividers()).toEqual([])
     })
 
-    it('are marked and unmarked by the star at the end of a row', () => {
-      const { onEdit } = renderManager({ profiles: [amy, jay], onFavorite: jest.fn() })
-      expect(star('Remove Jay from favorites').icon).toBe('star')
-      expect(star('Add Amy to favorites').icon).toBe('star-outline')
-      // None on New Profile.
-      expect(stars()).toHaveLength(2)
+    it("end in a star, a mark on the row that opens the profile's screen, and nobody else has one", () => {
+      const { onEdit } = renderManager({ profiles: [amy, jay] })
+      expect(stars()).toEqual([{ source: 'star', size: 20, color: '#000000' }])
+      expect(flattenText(findTouchableRippleByText('Jay').children)).toBe('Jay')
+      expect(findTouchableRippleByText('Jay').accessibilityLabel).toBe('Jay, favorite')
+      expect(findTouchableRippleByText('Amy').accessibilityLabel).toBe('Amy')
 
-      const onFavorite = jest.fn()
-      renderManager({ profiles: [amy, jay], onFavorite })
-      star('Add Amy to favorites').onPress()
-      expect(onFavorite).toHaveBeenLastCalledWith('a', true)
-      jest.advanceTimersByTime(1000)
-      star('Remove Jay from favorites').onPress()
-      expect(onFavorite).toHaveBeenLastCalledWith('j', false)
-      expect(onEdit).not.toHaveBeenCalled()
-    })
-
-    // The starred row leaves for the other group at once, so the second tap lands on whoever came up there.
-    it('take no second press from a double tap', () => {
-      const onFavorite = jest.fn()
-      renderManager({ profiles: [amy, nora], onFavorite })
-      star('Add Amy to favorites').onPress()
-      jest.advanceTimersByTime(200)
-      star('Add Nora to favorites').onPress()
-      expect(onFavorite).toHaveBeenCalledTimes(1)
-
-      jest.advanceTimersByTime(101)
-      star('Add Nora to favorites').onPress()
-      expect(onFavorite).toHaveBeenLastCalledWith('n', true)
-    })
-
-    it('keep their order in a game with no stars of its own', () => {
-      renderManager({ profiles: [amy, jay] })
-      expect(rowNames()).toEqual(['Jay', 'Amy'])
-      expect(stars()).toEqual([])
+      act(() => findTouchableRippleByText('Jay').onPress())
+      expect(onEdit).toHaveBeenLastCalledWith('j')
     })
   })
 

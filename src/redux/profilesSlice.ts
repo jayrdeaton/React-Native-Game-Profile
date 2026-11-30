@@ -35,6 +35,7 @@ export interface CreateProfileInput {
   name: string
   color: string
   tag: string
+  favorite?: boolean
 }
 
 // Builds a complete Profile (id + timestamps) ready to dispatch via profilesActions.add. Kept as
@@ -43,5 +44,5 @@ export interface CreateProfileInput {
 // already exists and shouldn't get a second, different id/timestamp minted for it).
 export function createProfileRecord(input: CreateProfileInput): Profile {
   const now = Date.now()
-  return { color: input.color, createdAt: now, id: generateProfileId(), name: input.name, tag: input.tag, updatedAt: now }
+  return { color: input.color, createdAt: now, ...(input.favorite && { favorite: true }), id: generateProfileId(), name: input.name, tag: input.tag, updatedAt: now }
 }

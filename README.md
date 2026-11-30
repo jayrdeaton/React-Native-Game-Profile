@@ -112,10 +112,8 @@ see its own doc comment for why that component is generic over your own `Profile
 - **`ProfilesManager`**: the roster: a chip and name per profile, the favorites first and everyone else
   under a hairline, each alphabetical, with New Profile last. Tapping a row calls `onEdit(profileId)` with its id, and New Profile calls it with
   `NEW_PROFILE_ID` (`'new'`): wire it to a push of your edit route (see "Routed screens" below), the
-  same way hud's Settings takes `onShowProfiles`. Nothing is edited on the list but a favorite: with
-  `onFavorite(profileId, favorite)` each row ends in a star that calls it (save it with
-  `profilesActions.update({ id, patch: { favorite } })`); without it there are no stars, and the order
-  still follows what another app marked. No navigation of its
+  same way hud's Settings takes `onShowProfiles`. Nothing is edited on the list; a favorite's row ends
+  in a star, set on the profile's own screen. No navigation of its
   own (no router, no back button) - a host app renders it as a routed screen's body. Optional
   `ProfilesManagerProps`: `headerLeft` (a node rendered before the "Profiles" title, e.g. a back
   button), `fg` (the text color, black/white by appearance when omitted), `titleVariant` (a Paper
@@ -130,9 +128,9 @@ see its own doc comment for why that component is generic over your own `Profile
   chip big at the top as it will look, then **Name** (with a hint: "Only friends you invite online see
   your name."), **Tag** (a field you can see, with a hint: up to
   3 letters or an emoji, drawn on the profile's color, and what strangers see wherever they can see
-  you, instead of the name) and **Color** (the swatch grid on the screen, drawn through
-  `ProfileColorProvider`'s `preview` and `renderSwatch`), and Delete Profile at the bottom of a saved
-  profile, behind `@tastic/hud`'s destructive `ConfirmDialog`. The tag follows the name's first letter
+  you, instead of the name) with a **Favorite** switch in its row ("Keep at top"), and **Color** (the
+  swatch grid on the screen, drawn through `ProfileColorProvider`'s `preview` and `renderSwatch`), and
+  Delete Profile at the bottom of a saved profile, behind `@tastic/hud`'s destructive `ConfirmDialog`. The tag follows the name's first letter
   until it's typed into. Return goes from Name to Tag, and Tag's Return finishes. The back arrow,
   Done and Tag's Return save and call `onBack`; a swipe back, Android's back button or the browser's
   back leave through your router, and the screen saves as it unmounts. It saves only when something
@@ -146,7 +144,7 @@ see its own doc comment for why that component is generic over your own `Profile
   `profileId` (a profile's id, or `NEW_PROFILE_ID`; an id the roster doesn't have leaves at once
   through `onBack`, saving nothing), `profiles` (render the screen once the roster has loaded),
   `defaultColor` (a new profile's color, required), `onCreate(patch)` and `onSave(id, patch)` (a
-  `ProfileEditPatch`, `{ name, color, tag }`: compose any extra required fields of your own profile
+  `ProfileEditPatch`, `{ name, color, tag, favorite }`: compose any extra required fields of your own profile
   shape in your own closure), `onDelete(id)` (fires only after the confirmation, then `onBack`: clear
   anything else you key by profile id there) and `onBack` (leave the screen), plus optional
   `fg`/`fgMuted` (text colors), `bg` (black/white by appearance by default, as `ProfilesScreen`'s;
@@ -163,10 +161,10 @@ see its own doc comment for why that component is generic over your own `Profile
   is a labeled section as Name, Tag and Color are (`label`, `children`; its heading takes a game's label
   lettering as theirs do, see "A game's own lettering"); `EditProfileRow` a row in the
   Settings sheet's shape (`icon`, `label`, `caption`, `onPress`, `disabled`, `tone` `'on'`, `'off'` or
-  `'danger'` for its badge, `testID`).
+  `'danger'` for its badge, `checked` for a toggle, which a screen reader then reads as a switch, `testID`).
 - **`ProfilesScreen`**: the routed-screen shell around `ProfilesManager`: the container `View`,
   theme-derived background/foreground and a back button (see "Routed screens" below). Takes
-  `profiles`, `onEdit` and `onBack`, plus optional `onFavorite`, `fg`, `bg`, `titleVariant` and `maxContentWidth`
+  `profiles`, `onEdit` and `onBack`, plus optional `fg`, `bg`, `titleVariant` and `maxContentWidth`
   (`ProfilesScreenProps`).
 - **`readSharedProfiles` / `saveSharedProfiles` / `subscribeSharedProfiles` / `isSharedProfileStoreAvailable`**: an *optional*
   cross-app roster, shared between multiple apps of yours via a native iOS App Group (same Apple
@@ -332,7 +330,7 @@ so a host app plugs the reducer(s) into whatever store it already has:
   `Profile` (id + timestamps) ready to dispatch via `profilesActions.add`. `add(profile)` appends
   it, `update({ id, patch })` (an `UpdateProfilePayload`, `patch` being any of `name`/`color`/`tag`/`favorite`)
   merges the patch and stamps `updatedAt`, `remove(id)` drops one, and `setAll(profiles)` replaces
-  the roster. `createProfileRecord` takes a `CreateProfileInput` (`{ name, color, tag }`).
+  the roster. `createProfileRecord` takes a `CreateProfileInput` (`{ name, color, tag, favorite? }`).
 - **`createProfileExtensionSlice<TExtension>(namespace)`**: a factory for a host app's own
   per-profile extension fields (a control scheme, a key scheme, ...): returns a
   `{ actions: { set, remove }, reducer }` pair over a plain `Record<profileId, TExtension>`

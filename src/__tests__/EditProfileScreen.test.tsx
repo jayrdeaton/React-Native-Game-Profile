@@ -1,14 +1,14 @@
 import { FadingScrollView, useAutoPaperTheme } from '@rific/auto-paper'
-import { Button, IconButton } from '@rific/feedback-press'
+import { Button, IconButton, TouchableRipple } from '@rific/feedback-press'
 import { useToast } from '@rific/toaster'
 import { ConfirmDialog, useLettering } from '@tastic/hud/chrome'
 import { act, render } from '@testing-library/react'
 import { createRef } from 'react'
 import { useWindowDimensions, View } from 'react-native'
-import { Text, TextInput } from 'react-native-paper'
+import { Icon, Text, TextInput } from 'react-native-paper'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import { EDIT_CHIP_SIZE, EDIT_FORM_MAX_WIDTH, editSwatches, gridColumns, gridLayout, NAME_HINT, SWATCH_MAX, SWATCH_MIN, SWATCH_MIN_GAP, TAG_HINT } from '../EditProfile'
+import { EDIT_CHIP_SIZE, EDIT_FORM_MAX_WIDTH, editSwatches, FAVORITE_CAPTION, gridColumns, gridLayout, NAME_HINT, SWATCH_MAX, SWATCH_MIN, SWATCH_MIN_GAP, TAG_HINT } from '../EditProfile'
 import { EditProfileScreen, EditProfileScreenHandle, EditProfileScreenProps, NEW_PROFILE_ID } from '../EditProfileScreen'
 import { EditProfileRow, EditProfileSection } from '../EditProfileSection'
 import { IdentityChip } from '../IdentityChip'
@@ -99,6 +99,8 @@ const mockButton = Button as jest.MockedFunction<typeof Button>
 const mockTextInput = TextInput as jest.MockedFunction<typeof TextInput>
 const mockText = Text as jest.MockedFunction<typeof Text>
 const mockView = View as unknown as jest.Mock
+const mockTouchableRipple = TouchableRipple as unknown as jest.Mock
+const mockIcon = Icon as unknown as jest.Mock
 const mockIdentityChip = IdentityChip as jest.MockedFunction<typeof IdentityChip>
 
 const PRIMARY_COLOR = '#3366FF'
@@ -283,6 +285,61 @@ describe('EditProfileScreen: opening', () => {
 
     expect(onBack).toHaveBeenCalledTimes(1)
     expect(onSave).not.toHaveBeenCalled()
+  })
+})
+
+// Jay, 2026-11-30: 20 nieces and nephews on one phone, his own family's at the top; the mark goes on the profile's own screen.
+describe('EditProfileScreen: Favorite', () => {
+  const row = () => findLastProps(mockTouchableRipple, (props) => props.testID === 'profile-favorite')
+
+  it("is a switch in the tag's row, off for a new profile, in the Settings sheet row shape", () => {
+    renderScreen()
+    const inRow = findLastProps(mockView, (props) => [props.children].flat().some((child: any) => child?.props?.accessibilityLabel === 'Tag')).children
+    expect([inRow].flat()).toHaveLength(2)
+    expect(flat(findLastProps(mockView, (props) => [props.children].flat().some((child: any) => child?.props?.accessibilityLabel === 'Tag')).style)).toMatchObject({ flexDirection: 'row', justifyContent: 'space-between' })
+    expect(row()).toMatchObject({ accessibilityRole: 'switch', accessibilityLabel: `Favorite, ${FAVORITE_CAPTION}`, accessibilityState: { checked: false, disabled: false }, 'aria-checked': false })
+    expect(findLastProps(mockIcon, (props) => props.source === 'star-outline')).toBeDefined()
+    expect(hasTextContaining(FAVORITE_CAPTION)).toBe(true)
+  })
+
+  it('makes a new profile a favorite', () => {
+    const { onCreate } = renderScreen()
+    act(() => lastTextInputProps('Name').onChangeText('Kid'))
+    act(() => row().onPress())
+    expect(row().accessibilityState.checked).toBe(true)
+    expect(findLastProps(mockIcon, (props) => props.source === 'star')).toBeDefined()
+
+    act(() => lastButton('Done').onPress())
+    expect(onCreate).toHaveBeenCalledWith({ name: 'Kid', color: DEFAULT_COLOR, tag: 'K', favorite: true })
+  })
+
+  it('is saved on its own, both ways, and not at all when pressed back to what it was', () => {
+    const first = renderScreen({ profileId: 'a' })
+    act(() => row().onPress())
+    act(() => lastButton('Done').onPress())
+    expect(first.onSave).toHaveBeenCalledWith('a', { name: 'Alice', color: '#111111', tag: '', favorite: true })
+    first.unmount()
+
+    const starred = { ...ALICE, favorite: true }
+    const second = renderScreen({ profileId: 'a', profiles: [starred] })
+    expect(row().accessibilityState.checked).toBe(true)
+    act(() => row().onPress())
+    act(() => lastButton('Done').onPress())
+    expect(second.onSave).toHaveBeenCalledWith('a', { name: 'Alice', color: '#111111', tag: '', favorite: false })
+    second.unmount()
+
+    const third = renderScreen({ profileId: 'a', profiles: [starred] })
+    act(() => row().onPress())
+    act(() => row().onPress())
+    act(() => lastButton('Done').onPress())
+    expect(third.onSave).not.toHaveBeenCalled()
+  })
+
+  it('is kept by a save of anything else', () => {
+    const { onSave } = renderScreen({ profileId: 'a', profiles: [{ ...ALICE, favorite: true }] })
+    act(() => lastTextInputProps('Name').onChangeText('Alicia'))
+    act(() => lastButton('Done').onPress())
+    expect(onSave.mock.calls[0][1].favorite).toBe(true)
   })
 })
 
@@ -508,7 +565,7 @@ describe('EditProfileScreen: the tag', () => {
     expect(lastTextInputProps('Tag').value).toBe('XY')
 
     act(() => lastButton('Done').onPress())
-    expect(onCreate).toHaveBeenCalledWith({ name: 'Erina', color: DEFAULT_COLOR, tag: 'XY' })
+    expect(onCreate).toHaveBeenCalledWith({ name: 'Erina', color: DEFAULT_COLOR, tag: 'XY', favorite: false })
   })
 
   it('keeps a saved tag when the name changes', () => {
@@ -518,7 +575,7 @@ describe('EditProfileScreen: the tag', () => {
     act(() => lastTextInputProps('Name').onChangeText('Alicia'))
     act(() => lastButton('Done').onPress())
 
-    expect(onSave).toHaveBeenCalledWith('a', { name: 'Alicia', color: '#654321', tag: 'AL' })
+    expect(onSave).toHaveBeenCalledWith('a', { name: 'Alicia', color: '#654321', tag: 'AL', favorite: false })
   })
 
   it("clamps the field's live typing - rejects a keystroke past 3 characters, and a second emoji replaces the first", () => {
@@ -560,7 +617,7 @@ describe('EditProfileScreen: the tag', () => {
 
     act(() => lastButton('Done').onPress())
     expect(mockErrorToast).toHaveBeenCalledWith('Invalid tag', 'Use up to 3 letters or a single emoji')
-    expect(onSave).toHaveBeenCalledWith('a', { name: 'Alice', color: '#654321', tag: '' })
+    expect(onSave).toHaveBeenCalledWith('a', { name: 'Alice', color: '#654321', tag: '', favorite: false })
   })
 
   it('shows a valid tag with no error, its hint muted', () => {
@@ -589,7 +646,7 @@ describe('EditProfileScreen: saving and leaving', () => {
 
     expect(lastTextInputProps('Tag').returnKeyType).toBe('done')
     act(() => lastTextInputProps('Tag').onSubmitEditing())
-    expect(onCreate).toHaveBeenCalledWith({ name: 'Daisy', color: DEFAULT_COLOR, tag: 'D' })
+    expect(onCreate).toHaveBeenCalledWith({ name: 'Daisy', color: DEFAULT_COLOR, tag: 'D', favorite: false })
     expect(onBack).toHaveBeenCalledTimes(1)
   })
 
@@ -602,7 +659,7 @@ describe('EditProfileScreen: saving and leaving', () => {
     unmount()
 
     expect(onCreate).toHaveBeenCalledTimes(1)
-    expect(onCreate).toHaveBeenCalledWith({ name: 'Daisy', color: DEFAULT_COLOR, tag: 'D' })
+    expect(onCreate).toHaveBeenCalledWith({ name: 'Daisy', color: DEFAULT_COLOR, tag: 'D', favorite: false })
     expect(onSave).not.toHaveBeenCalled()
     expect(onBack).toHaveBeenCalledTimes(1)
     expect(onCreate.mock.invocationCallOrder[0]).toBeLessThan(onBack.mock.invocationCallOrder[0])
@@ -617,7 +674,7 @@ describe('EditProfileScreen: saving and leaving', () => {
     unmount()
 
     expect(onSave).toHaveBeenCalledTimes(1)
-    expect(onSave).toHaveBeenCalledWith('a', { name: 'Alicia', color: '#111111', tag: 'A' })
+    expect(onSave).toHaveBeenCalledWith('a', { name: 'Alicia', color: '#111111', tag: 'A', favorite: false })
     expect(onBack).toHaveBeenCalledTimes(1)
   })
 
@@ -629,7 +686,7 @@ describe('EditProfileScreen: saving and leaving', () => {
 
     unmount()
 
-    expect(onSave).toHaveBeenCalledWith('a', { name: 'Alicia', color: '#111111', tag: 'A' })
+    expect(onSave).toHaveBeenCalledWith('a', { name: 'Alicia', color: '#111111', tag: 'A', favorite: false })
     expect(onBack).not.toHaveBeenCalled()
   })
 
@@ -663,7 +720,7 @@ describe('EditProfileScreen: saving and leaving', () => {
     unmount()
 
     expect(onSave).toHaveBeenCalledTimes(1)
-    expect(onSave).toHaveBeenCalledWith('a', { name: 'Alicia', color: '#111111', tag: 'A' })
+    expect(onSave).toHaveBeenCalledWith('a', { name: 'Alicia', color: '#111111', tag: 'A', favorite: false })
     expect(onBack).not.toHaveBeenCalled()
   })
 
@@ -749,7 +806,7 @@ describe('EditProfileScreen: the color grid', () => {
     expect(selectedSwatchLabels()).toEqual(['Color 7'])
     act(() => lastButton('Done').onPress())
 
-    expect(onSave).toHaveBeenCalledWith('a', { name: 'Alice', color: PALETTE_COLOR, tag: 'AL' })
+    expect(onSave).toHaveBeenCalledWith('a', { name: 'Alice', color: PALETTE_COLOR, tag: 'AL', favorite: false })
   })
 
   // HexFleet's new profiles start on its Vanguard blue, which isn't one of auto-paper's colors.

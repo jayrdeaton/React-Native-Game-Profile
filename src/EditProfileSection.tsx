@@ -49,18 +49,20 @@ export interface EditProfileRowProps {
   caption: string
   onPress?: () => void
   disabled?: boolean
+  // A toggle's state: a screen reader reads the row as a switch, on or off
+  checked?: boolean
   // The badge: on (the theme's tertiary), off (muted), or danger (a destructive row)
   tone?: 'on' | 'off' | 'danger'
   testID?: string
 }
 
 /** A row in an Edit Profile section, the Settings sheet's shape (a badge, a label over a caption) in the screen's own colors. */
-export function EditProfileRow({ icon, label, caption, onPress, disabled, tone = 'on', testID }: EditProfileRowProps) {
+export function EditProfileRow({ icon, label, caption, onPress, disabled, checked, tone = 'on', testID }: EditProfileRowProps) {
   const { colors } = useAutoPaperTheme()
   const { fg, fgMuted } = useEditProfileColors()
   const badge = tone === 'danger' ? { bg: colors.errorContainer, ink: colors.error } : tone === 'on' ? { bg: colors.tertiaryContainer, ink: colors.tertiary } : { bg: colors.surfaceVariant, ink: colors.onSurfaceVariant }
   return (
-    <TouchableRipple onPress={onPress} disabled={disabled || !onPress} style={styles.row} accessibilityRole='button' accessibilityLabel={`${label}, ${caption}`} accessibilityState={{ disabled: disabled || !onPress }} testID={testID}>
+    <TouchableRipple onPress={onPress} disabled={disabled || !onPress} style={styles.row} accessibilityRole={checked === undefined ? 'button' : 'switch'} aria-checked={checked} accessibilityLabel={`${label}, ${caption}`} accessibilityState={checked === undefined ? { disabled: disabled || !onPress } : { disabled: disabled || !onPress, checked }} testID={testID}>
       <View style={styles.rowContent}>
         <View style={[styles.badge, { backgroundColor: badge.bg }]}>
           <Icon source={icon} size={18} color={badge.ink} />

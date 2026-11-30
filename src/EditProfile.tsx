@@ -7,7 +7,7 @@ import { KeyboardAvoidingView, type LayoutChangeEvent, Platform, StyleSheet, use
 import { Icon, Text, TextInput } from 'react-native-paper'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import { EditProfileColorsContext, SectionLabel } from './EditProfileSection'
+import { EditProfileColorsContext, EditProfileRow, SectionLabel } from './EditProfileSection'
 import { IdentityChip } from './IdentityChip'
 import { CONTENT_SIDE, DONE_GUTTER, FIRST_LINE_HEIGHT, FIRST_LINE_TOP, landscapeSide } from './landscapePage'
 import { useProfileSwatchRenderer } from './ProfileColorContext'
@@ -34,6 +34,9 @@ const SWATCH_RING = 3
 // leaderboards) or has no online play shows the name to nobody.
 export const NAME_HINT = 'Only friends you invite online see your name.'
 export const TAG_HINT = 'Up to 3 letters or an emoji, drawn on your color. Wherever strangers can see you, they see this instead of your name.'
+
+// What a favorite is for, under the row that marks one.
+export const FAVORITE_CAPTION = 'Keep at top'
 
 // A focus-chain ref as a Paper TextInput takes it. Paper types its input's handle as
 // Pick<TextInput, 'focus' | ...>, which React Native 0.88's strict types read as `focus: unknown`
@@ -96,6 +99,8 @@ interface EditProfileProps {
   onColorChange: (color: string) => void
   // The color the profile had when this screen opened (see editSwatches).
   startColor: string
+  draftFavorite: boolean
+  onFavoriteChange: (favorite: boolean) => void
   // Saves the draft and leaves the screen. The back arrow, Done and the tag field's Return all do
   // this; a swipe back or a back button saves too, as the screen goes (EditProfileScreen's unmount
   // flush and commitPendingEdit): nothing typed is ever lost.
@@ -114,7 +119,8 @@ interface EditProfileProps {
 // roster's inline edit row, which hid the tag in an invisible field behind the color circle): the
 // back arrow and title with Done on the right, the profile's chip big at the top as it will look,
 // then Name, Tag (a field you can see, with what it takes and what it's for) and Color (the swatch
-// grid on the screen, not in a popover), and Delete Profile at the bottom for a saved profile.
+// grid on the screen, not in a popover), Favorite in the tag's row (favorites.ts: a favorite leads every
+// list), and Delete Profile at the bottom for a saved profile.
 // Return goes Name to Tag, and Tag's Return finishes. Presentational: EditProfileScreen holds the
 // drafts and the saving. Not exported from index.ts.
 //
@@ -123,7 +129,7 @@ interface EditProfileProps {
 // runs the window's whole height. Its title shares the chip's row, at the chip's left, where a line
 // of its own would leave the fields lower than the band did. One element tree either way, so turning
 // the phone remounts no field.
-export function EditProfile({ isNew, draftName, onNameChange, draftTag, onTagChange, draftColor, onColorChange, startColor, onDone, onDelete, extra, fg, fgMuted, titleVariant, colorPreview }: EditProfileProps) {
+export function EditProfile({ isNew, draftName, onNameChange, draftTag, onTagChange, draftColor, onColorChange, startColor, draftFavorite, onFavoriteChange, onDone, onDelete, extra, fg, fgMuted, titleVariant, colorPreview }: EditProfileProps) {
   const { colors } = useAutoPaperTheme()
   const insets = useSafeAreaInsets()
   // The title in the game's own lettering, as the roster's (ProfilesManager).
@@ -190,7 +196,16 @@ export function EditProfile({ isNew, draftName, onNameChange, draftTag, onTagCha
               into a full tag would do nothing; selected, a tap and a letter start it over. The text is
               centered, as it is on the chip: one letter or emoji at the left of the 120 wide field
               looked lost (Jay, 2026-11-25). */}
-              <TextInput ref={textInputRef(tag.ref)} {...tag.props} onSubmitEditing={onDone} mode='outlined' dense value={draftTag} onChangeText={onTagChange} accessibilityLabel='Tag' accessibilityHint={TAG_HINT} autoCapitalize='characters' autoCorrect={false} selectTextOnFocus returnKeyType='done' error={tagInvalid} style={styles.tagInput} contentStyle={styles.tagContent} />
+              <View style={styles.tagRow}>
+                <TextInput ref={textInputRef(tag.ref)} {...tag.props} onSubmitEditing={onDone} mode='outlined' dense value={draftTag} onChangeText={onTagChange} accessibilityLabel='Tag' accessibilityHint={TAG_HINT} autoCapitalize='characters' autoCorrect={false} selectTextOnFocus returnKeyType='done' error={tagInvalid} style={styles.tagInput} contentStyle={styles.tagContent} />
+                {/* In the tag's row, which its field leaves empty (Jay, 2026-11-30: above the colors, or in the
+                tag's row, space-between), so it's on screen without scrolling. */}
+                <View style={styles.favorite}>
+                  <EditProfileColorsContext.Provider value={textColors}>
+                    <EditProfileRow icon={draftFavorite ? 'star' : 'star-outline'} tone={draftFavorite ? 'on' : 'off'} checked={draftFavorite} label='Favorite' caption={FAVORITE_CAPTION} onPress={() => onFavoriteChange(!draftFavorite)} testID='profile-favorite' />
+                  </EditProfileColorsContext.Provider>
+                </View>
+              </View>
               <Text style={[styles.hint, { color: tagInvalid ? colors.danger : fgMuted }]}>{TAG_HINT}</Text>
             </View>
 
@@ -317,6 +332,12 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700'
   },
+  // Its row's padding hangs past the tag field, which is 12pt shorter, so the label and the hint stay as
+  // close to the field as Name's.
+  favorite: {
+    flexShrink: 1,
+    marginVertical: -6
+  },
   form: {
     alignSelf: 'center',
     gap: 24,
@@ -366,6 +387,13 @@ const styles = StyleSheet.create({
   },
   tagInput: {
     width: 120
+  },
+  // The tag at the form's left edge, Favorite at its right.
+  tagRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 16,
+    justifyContent: 'space-between'
   },
   // Upright, the header's middle: Done is at its far end.
   title: {
