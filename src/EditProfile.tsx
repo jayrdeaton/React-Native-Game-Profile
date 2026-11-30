@@ -111,6 +111,9 @@ interface EditProfileProps {
   extra?: ReactNode
   fg: string
   fgMuted: string
+  // The host's own text color, where it gave one (a backdrop of its own): Done and an invalid tag's hint
+  // are drawn in it, where the theme's primary and danger may not read.
+  hostFg?: string
   titleVariant: 'displayLarge' | 'displayMedium' | 'displaySmall' | 'headlineLarge' | 'headlineMedium' | 'headlineSmall' | 'titleLarge' | 'titleMedium' | 'titleSmall' | 'labelLarge' | 'labelMedium' | 'labelSmall' | 'bodyLarge' | 'bodyMedium' | 'bodySmall'
   colorPreview?: (hex: string) => string
 }
@@ -129,7 +132,7 @@ interface EditProfileProps {
 // runs the window's whole height. Its title shares the chip's row, at the chip's left, where a line
 // of its own would leave the fields lower than the band did. One element tree either way, so turning
 // the phone remounts no field.
-export function EditProfile({ isNew, draftName, onNameChange, draftTag, onTagChange, draftColor, onColorChange, startColor, draftFavorite, onFavoriteChange, onDone, onDelete, extra, fg, fgMuted, titleVariant, colorPreview }: EditProfileProps) {
+export function EditProfile({ isNew, draftName, onNameChange, draftTag, onTagChange, draftColor, onColorChange, startColor, draftFavorite, onFavoriteChange, onDone, onDelete, extra, fg, fgMuted, hostFg, titleVariant, colorPreview }: EditProfileProps) {
   const { colors } = useAutoPaperTheme()
   const insets = useSafeAreaInsets()
   // The title in the game's own lettering, as the roster's (ProfilesManager).
@@ -168,7 +171,7 @@ export function EditProfile({ isNew, draftName, onNameChange, draftTag, onTagCha
         corner holds still as the roster gives way to this screen. */}
         <IconButton icon='arrow-left' iconColor={fg} size={24} onPress={onDone} accessibilityLabel='Back' />
         {!landscape && title}
-        <Button mode='text' onPress={onDone} textColor={colors.primary} labelStyle={styles.doneLabel} style={styles.done} accessibilityLabel='Done'>
+        <Button mode='text' onPress={onDone} textColor={hostFg ?? colors.primary} labelStyle={styles.doneLabel} style={styles.done} accessibilityLabel='Done'>
           Done
         </Button>
       </View>
@@ -206,7 +209,7 @@ export function EditProfile({ isNew, draftName, onNameChange, draftTag, onTagCha
                   </EditProfileColorsContext.Provider>
                 </View>
               </View>
-              <Text style={[styles.hint, { color: tagInvalid ? colors.danger : fgMuted }]}>{TAG_HINT}</Text>
+              <Text style={[styles.hint, { color: tagInvalid ? (hostFg ?? colors.danger) : fgMuted }]}>{TAG_HINT}</Text>
             </View>
 
             <View style={styles.section}>
@@ -216,8 +219,10 @@ export function EditProfile({ isNew, draftName, onNameChange, draftTag, onTagCha
 
             {extra && <EditProfileColorsContext.Provider value={textColors}>{extra}</EditProfileColorsContext.Provider>}
 
+            {/* Filled, as hud's Reset All Stats is: an outline and a label in the danger color vanish on a
+            backdrop near its own lightness (CardTastic's felt in light mode). */}
             {onDelete && (
-              <Button mode='outlined' icon='trash-can-outline' onPress={onDelete} textColor={colors.danger} style={[styles.delete, { borderColor: colors.danger }]}>
+              <Button mode='contained' icon='trash-can-outline' onPress={onDelete} buttonColor={colors.danger} textColor={colors.onDanger} style={styles.delete}>
                 Delete Profile
               </Button>
             )}

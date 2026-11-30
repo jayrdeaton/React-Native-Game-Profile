@@ -377,3 +377,13 @@ Jay: "I have 20 nieces and nephews, it would be nice to surface mine and my kids
 - **Hosts:** a `useProfiles` that hands `CreateProfileInput` and its patch on whole (the shell's, HexFleet's) keeps the mark as is. HexFleet's own stats picker needs `groupProfiles` to follow the order.
 - **Tests:** `favorites.test.ts`, "favorites" in `ProfilesManager.test.tsx`, "Favorite" in `EditProfileScreen.test.tsx`, the divider and its size in `ProfilePicker.test.tsx`.
 - **Seen on CardTastic's web build** with 12 profiles (402x874 dark, 874x402 light): Favorite turned on and saved with Done, the row moving up with its star, the line, a setup screen's menu, Stats' menu, the mark in the shared roster. Not seen on a device.
+
+## Edit Profile on a host's own text color (2026-11-30, released in 0.31.1)
+
+CardTastic's felt is dark in light mode too, and it gives the screen its text color (`fg`, white) and not `fgMuted`: the labels and hints were black at half opacity by appearance, Done the theme's muted primary, Delete Profile an outline and a label in the danger color, none of them readable on it. No native change, but every app needs a new build to take it.
+
+- **`fg` alone mutes itself** (`mutedColor.ts`, internal: hex at 0.82, CardTastic's own muted text on its felt; any other color as it is). A host's own `fgMuted` still wins, and with no `fg` it's black or white at half by appearance, as before. A game's sections on the screen (`EditProfileRow`'s captions) take it with the rest.
+- **Done, and an invalid tag's hint,** are drawn in the host's `fg` (`hostFg`); in the theme's primary and danger without one.
+- **Delete Profile is filled** (contained, `danger` with `onDanger`), as hud's Reset All Stats is, in every game.
+- **Tests:** `EditProfileScreen.test.tsx`' "on a host's own text color". Only CardTastic passes `fg` today (the shell's `PackDefinition.foreground`).
+- **Seen on CardTastic's web build,** light (402x874, 874x402) and dark.

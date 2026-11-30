@@ -105,6 +105,7 @@ const mockIdentityChip = IdentityChip as jest.MockedFunction<typeof IdentityChip
 
 const PRIMARY_COLOR = '#3366FF'
 const DANGER_COLOR = '#B00020'
+const ON_DANGER_COLOR = '#FFFBFF'
 const DEFAULT_COLOR = '#00AAFF'
 // One of the mocked palette's colors.
 const PALETTE_COLOR = '#000007'
@@ -218,7 +219,7 @@ function renderScreen(overrides: Partial<EditProfileScreenProps> = {}) {
 
 beforeEach(() => {
   jest.clearAllMocks()
-  mockUseAutoPaperTheme.mockReturnValue({ dark: false, colors: { primary: PRIMARY_COLOR, danger: DANGER_COLOR } } as any)
+  mockUseAutoPaperTheme.mockReturnValue({ dark: false, colors: { primary: PRIMARY_COLOR, danger: DANGER_COLOR, onDanger: ON_DANGER_COLOR } } as any)
   mockUseToast.mockReturnValue({ error: mockErrorToast } as any)
 })
 
@@ -244,7 +245,7 @@ describe('EditProfileScreen: opening', () => {
     expect(lastTextInputProps('Name').autoFocus).toBeFalsy()
     expect(lastTextInputProps('Tag').value).toBe('BO')
     expect(lastChipProps().color).toBe(PALETTE_COLOR)
-    expect(lastButton('Delete Profile')).toMatchObject({ mode: 'outlined', icon: 'trash-can-outline', textColor: DANGER_COLOR })
+    expect(lastButton('Delete Profile')).toMatchObject({ mode: 'contained', icon: 'trash-can-outline', buttonColor: DANGER_COLOR, textColor: ON_DANGER_COLOR })
   })
 
   it("draws on ProfilesScreen's background by default, or the host's", () => {
@@ -253,7 +254,7 @@ describe('EditProfileScreen: opening', () => {
     expect(flat(container().style).backgroundColor).toBe('#FFFFFF')
     unmount()
 
-    mockUseAutoPaperTheme.mockReturnValue({ dark: true, colors: { primary: PRIMARY_COLOR, danger: DANGER_COLOR } } as any)
+    mockUseAutoPaperTheme.mockReturnValue({ dark: true, colors: { primary: PRIMARY_COLOR, danger: DANGER_COLOR, onDanger: ON_DANGER_COLOR } } as any)
     renderScreen({ bg: 'transparent' })
     expect(flat(container().style).backgroundColor).toBe('transparent')
     expect(lastBackArrow().iconColor).toBe('#FFFFFF')
@@ -340,6 +341,46 @@ describe('EditProfileScreen: Favorite', () => {
     act(() => lastTextInputProps('Name').onChangeText('Alicia'))
     act(() => lastButton('Done').onPress())
     expect(onSave.mock.calls[0][1].favorite).toBe(true)
+  })
+})
+
+// CardTastic's felt is dark in light mode too, so black at half by appearance read as nothing on it.
+describe("EditProfileScreen: on a host's own text color", () => {
+  const colorOf = (text: string) => flat(findLastProps(mockText, (props) => flattenText(props.children) === text).style).color
+
+  it('mutes that color for its labels and hints, and draws Done in it, whatever the appearance', () => {
+    renderScreen({ fg: '#fff' })
+    expect(colorOf('NAME')).toBe('#ffffffD1')
+    expect(colorOf(NAME_HINT)).toBe('#ffffffD1')
+    expect(colorOf(TAG_HINT)).toBe('#ffffffD1')
+    expect(lastButton('Done').textColor).toBe('#fff')
+
+    renderScreen({ fg: '#F5F1E6' })
+    expect(colorOf('NAME')).toBe('#F5F1E6D1')
+  })
+
+  it("takes the host's own muted color over it", () => {
+    renderScreen({ fg: '#fff', fgMuted: '#cccccc' })
+    expect(colorOf('NAME')).toBe('#cccccc')
+  })
+
+  it('uses a color it has no muted form of as it is', () => {
+    renderScreen({ fg: 'white' })
+    expect(colorOf('NAME')).toBe('white')
+  })
+
+  it("hints at an invalid tag in it, and in the theme's danger without one", () => {
+    const al = createProfile({ id: 'a', name: 'Alice', tag: 'WXYZ' })
+    renderScreen({ profileId: 'a', profiles: [al], fg: '#fff' })
+    expect(colorOf(TAG_HINT)).toBe('#fff')
+    renderScreen({ profileId: 'a', profiles: [al] })
+    expect(colorOf(TAG_HINT)).toBe(DANGER_COLOR)
+  })
+
+  it("is the appearance's own black or white without one, Done in the primary", () => {
+    renderScreen()
+    expect(colorOf('NAME')).toBe('rgba(0,0,0,0.5)')
+    expect(lastButton('Done').textColor).toBe(PRIMARY_COLOR)
   })
 })
 

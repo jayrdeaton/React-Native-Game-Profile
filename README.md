@@ -147,7 +147,7 @@ see its own doc comment for why that component is generic over your own `Profile
   `ProfileEditPatch`, `{ name, color, tag, favorite }`: compose any extra required fields of your own profile
   shape in your own closure), `onDelete(id)` (fires only after the confirmation, then `onBack`: clear
   anything else you key by profile id there) and `onBack` (leave the screen), plus optional
-  `fg`/`fgMuted` (text colors), `bg` (black/white by appearance by default, as `ProfilesScreen`'s;
+  `fg`/`fgMuted` (text colors; with `fg` alone the muted text is `fg` muted and Done is drawn in `fg`), `bg` (black/white by appearance by default, as `ProfilesScreen`'s;
   `'transparent'` over your own backdrop), `titleVariant` (default `'headlineSmall'`, with a game's
   title lettering laid over it, as the roster's), `colorPreview` (what the screen draws for a
   color; defaults to `ProfileColorProvider`'s `preview`), `sections` (a game's own sections for a

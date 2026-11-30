@@ -5,6 +5,7 @@ import { type ReactNode, Ref, useCallback, useEffect, useImperativeHandle, useRe
 import { StyleSheet, View } from 'react-native'
 
 import { EditProfile } from './EditProfile'
+import { mutedColor } from './mutedColor'
 import { useProfileColorPreview } from './ProfileColorContext'
 import { clampTag, isValidTag } from './profilesValidation'
 import { Profile } from './types'
@@ -56,6 +57,7 @@ export interface EditProfileScreenProps {
   onBack: () => void
   // Text colors, black/white by appearance when omitted, and the screen's background, black/white by
   // appearance when omitted ('transparent' over a game's own backdrop), the same as ProfilesScreen's.
+  // With `fg` alone the muted text is `fg` muted, and Done is drawn in `fg` (the theme's primary without).
   fg?: string
   fgMuted?: string
   bg?: string
@@ -89,7 +91,9 @@ export function EditProfileScreen({ profileId, profiles, defaultColor, onCreate,
   const contextColorPreview = useProfileColorPreview()
   const colorPreview = colorPreviewProp ?? contextColorPreview
   const fg = fgOverride ?? (dark ? '#FFFFFF' : '#000000')
-  const fgMuted = fgMutedOverride ?? (dark ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.5)')
+  // A host's own text color is for its own backdrop, which appearance says nothing about: the muted text
+  // is that color muted, and Done is drawn in it.
+  const fgMuted = fgMutedOverride ?? (fgOverride ? mutedColor(fgOverride) : dark ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.5)')
   const bg = bgOverride ?? (dark ? '#000000' : '#FFFFFF')
 
   const isNew = profileId === NEW_PROFILE_ID
@@ -182,7 +186,7 @@ export function EditProfileScreen({ profileId, profiles, defaultColor, onCreate,
 
   return (
     <View style={[styles.container, { backgroundColor: bg }]}>
-      {!missing && <EditProfile isNew={isNew} draftName={draftName} onNameChange={handleNameChange} draftTag={draftTag} onTagChange={handleTagChange} draftColor={draftColor} onColorChange={setDraftColor} startColor={startColor} draftFavorite={draftFavorite} onFavoriteChange={setDraftFavorite} onDone={handleDone} onDelete={profile ? () => setConfirmingDelete(true) : undefined} extra={profile && sections ? sections(profile) : undefined} fg={fg} fgMuted={fgMuted} titleVariant={titleVariant} colorPreview={colorPreview} />}
+      {!missing && <EditProfile isNew={isNew} draftName={draftName} onNameChange={handleNameChange} draftTag={draftTag} onTagChange={handleTagChange} draftColor={draftColor} onColorChange={setDraftColor} startColor={startColor} draftFavorite={draftFavorite} onFavoriteChange={setDraftFavorite} onDone={handleDone} onDelete={profile ? () => setConfirmingDelete(true) : undefined} extra={profile && sections ? sections(profile) : undefined} fg={fg} fgMuted={fgMuted} hostFg={fgOverride} titleVariant={titleVariant} colorPreview={colorPreview} />}
 
       {/* hud's ConfirmDialog, the one confirm card every app in the fleet uses (Jay, 2026-10-15: one
         look for every dialog), destructive. */}
