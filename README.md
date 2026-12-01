@@ -72,15 +72,16 @@ see its own doc comment for why that component is generic over your own `Profile
   picker's own selection, so you can pass every seated id. Placement props (both optional, see "Fake-rotated frames" below):
   `align` (force a horizontal side) and `alignOverride` (substitute the whole placement result). `colorSection` (a
   `ProfilePickerColorSection`: `{ value, onChange, previewValue?, swatches?, label?, caption?,
-  takenValue?, allowSwapTaken? }`) puts a Color row at the top of the popover that opens a page of
+  takenValue?, takenValues?, allowSwapTaken? }`) puts a Color row at the top of the popover that opens a page of
   swatches (with a back row), and turns the trigger into one button that leads with a chip in
   `color` with the selected profile's tag; `triggerStyle` styles that button. `swatches` defaults to
   `@rific/auto-paper`'s `defaultColors` and `label` (the row's label and the page's heading) to
   `'Color'`; `caption` adds a line under the label. Picking a swatch calls `onChange` and stays on
   the color page, and the selected profile's own color carries a small dot while another is in
-  effect. `takenValue` is another seat's color: its swatch stays in the grid, disabled and marked
-  with an X, unless `allowSwapTaken` is set, which lets it be picked anyway (marked with a swap icon)
-  for a host that swaps the two colors, as when the other seat is the CPU. Both work as
+  effect. `takenValue` marks one other seat's color; `takenValues` marks several colors in a party
+  lobby. Taken swatches stay in the grid, disabled and marked with an X, unless `allowSwapTaken` is
+  set, which lets them be picked anyway (marked with a swap icon) for a host that swaps colors, as
+  when the other seat is the CPU. Both work as
   `@tastic/hud`'s `InlineColorPicker` props of the same names. A `flexShrink` in `triggerStyle` lets
   the button give way in a row too narrow for it: its label is cut off with an ellipsis while the
   chip and chevron keep their size, and it never gets narrower than those. With room it lays out as
@@ -109,6 +110,15 @@ see its own doc comment for why that component is generic over your own `Profile
   `getOptionPickerContentSize(options, colorSection?)` is its popover's `{ width, height }`: pass
   the options themselves to count their dividers and size it for the tallest page (a group's back
   row and options), or a bare count for rows only.
+- **`QuestionPicker`**: the same chip button and popover for a choice that's really a few small ones (how
+  many players, how many CPUs, how hard). Each `PickerQuestion` (`{ id, title, icon, options, value,
+  onChange, answer?, disabled? }`) is a row with its answer (`answer`, or the picked option's label) and a
+  chevron, opening a page of its options under a back row; `disabled` fades a question there's nothing to
+  ask of, and an option's own `disabled` one that doesn't go with the other answers. A pick goes back to
+  the rows and leaves the popover open; a press away closes it. It takes `id`, `host`, `questions`, `label`
+  (what the pill says the answers come to), `caption`, `color`, `dark`, `icon`, and `align`,
+  `alignOverride` and `triggerStyle` as `OptionPicker` (it has no `colorSection`).
+  `getQuestionPickerContentSize(questions)` is its popover's size.
 - **`ProfilesManager`**: the roster: a chip and name per profile, the favorites first and everyone else
   under a hairline, each alphabetical, with New Profile last. Tapping a row calls `onEdit(profileId)` with its id, and New Profile calls it with
   `NEW_PROFILE_ID` (`'new'`): wire it to a push of your edit route (see "Routed screens" below), the
@@ -496,15 +506,17 @@ so switching a seat back to "guest" later still recalls whatever guest color it 
 was ever selected there.
 
 Each seat resolves from its own source, so two of them can land on the same color (a profile saved
-as the other seat's guest color, say). Run seat 2's result through `avoidSeatColorClash` after
-resolving both:
+as another seat's guest color, say). Run the resolved colors through `avoidSeatColorClash` before
+displaying them:
 
 ```ts
 const p2Display = avoidSeatColorClash(p1Color, p2Color, [DEFAULT_P1_COLOR, DEFAULT_P2_COLOR])
+const partyDisplayColors = avoidSeatColorClash(partyColors, seatDefaultColors)
 ```
 
-On a clash, seat 2 shows seat 1's default color, or seat 2's default when seat 1 is already on its
-own. It's for display only: don't persist it, so a guest's or the CPU's remembered color stays put.
+The two-seat form keeps its existing behavior. The array form checks seats in order and moves each
+later clash to the first default color not already used. It's for display only: don't persist the
+result, so a guest's or the CPU's remembered color stays put.
 
 ## Online players (`@tastic/profile/online`)
 

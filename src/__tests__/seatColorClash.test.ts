@@ -29,4 +29,8 @@ describe('avoidSeatColorClash', () => {
       expect(avoidSeatColorClash(color, color, DEFAULTS).toLowerCase()).not.toBe(color.toLowerCase())
     }
   })
+
+  it('moves later party seats to the first unused default colors', () => {
+    expect(avoidSeatColorClash(['#2196f3', '#2196F3', '#FBC02D', '#2196f3'], ['#2196f3', '#FBC02D', '#2E7D32', '#d500f9'])).toEqual(['#2196f3', '#FBC02D', '#2E7D32', '#d500f9'])
+  })
 })

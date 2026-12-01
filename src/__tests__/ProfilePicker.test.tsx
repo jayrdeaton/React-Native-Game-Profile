@@ -774,6 +774,13 @@ describe('ProfilePicker', () => {
       expect(findIcon('swap-horizontal')).toBeUndefined()
     })
 
+    it("fades and disables every other party seat's color", () => {
+      renderPicker({ host: makeHost(TRIGGER_ID), colorSection: section({ takenValues: [SWATCH(9).toUpperCase(), SWATCH(10)] }) })
+      openColorPage()
+      const swatches = swatchCalls().map((call) => call[0] as { accessibilityLabel: string; disabled?: boolean })
+      expect(swatches.filter((props) => props.disabled).map((props) => props.accessibilityLabel)).toEqual(['Color 9, taken', 'Color 10, taken'])
+    })
+
     it('lets the taken color be picked with allowSwapTaken, marked with a swap icon', () => {
       const onChange = jest.fn()
       renderPicker({ host: makeHost(TRIGGER_ID), colorSection: section({ onChange, takenValue: SWATCH(9), allowSwapTaken: true }) })

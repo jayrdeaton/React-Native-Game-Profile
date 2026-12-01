@@ -10,7 +10,7 @@ import { IdentityChip } from './IdentityChip'
 import { useProfileSwatchRenderer } from './ProfileColorContext'
 import { drawSwatch, SwatchLayer } from './SwatchLayer'
 
-// The trigger and popover ProfilePicker and OptionPicker share: a name trigger (or the chip pill),
+// The trigger and popover ProfilePicker, OptionPicker and QuestionPicker share: a name trigger (or the chip pill),
 // a bordered menu of rows, and with a `colorSection` a Color row that swaps the menu for a page of
 // swatches. Not exported from index.ts: each picker owns its own rows.
 
@@ -76,6 +76,8 @@ export interface ProfilePickerColorSection {
   // Another seat's color, if any: its swatch stays in the grid but is disabled and marked with an
   // X, the same as @tastic/hud's InlineColorPicker `takenValue`. Unless `allowSwapTaken` is set.
   takenValue?: string
+  // Several other seats' colors, for a party lobby. The color in effect is never marked taken.
+  takenValues?: readonly string[]
   // Lets a press on the taken swatch pick it anyway (marked with a swap icon instead), for a host
   // that swaps the two colors - when the other seat is the CPU, not a second person. Same as
   // InlineColorPicker's `allowSwapTaken`.
@@ -285,6 +287,8 @@ interface IconRowProps {
   disabled?: boolean
   // An icon at the row's far end: a chevron on a row that opens a page of its own (an OptionPicker group)
   trailing?: string
+  // What's picked on that page, before the icon (a QuestionPicker's answer)
+  detail?: string
   onPress: () => void
 }
 
@@ -292,7 +296,7 @@ interface IconRowProps {
 // A selected row's own background fills entirely with its identity color - matching how a selected
 // row reads elsewhere (see @tastic/hud's SectionedDropdown) rather than a checkmark bolted onto an
 // otherwise-plain row.
-export function IconRow({ icon, iconColor, label, selected, color, fg, disabled = false, trailing, onPress }: IconRowProps) {
+export function IconRow({ icon, iconColor, label, selected, color, fg, disabled = false, trailing, detail, onPress }: IconRowProps) {
   const textColor = selected ? getContrastColor(color) : fg
   return (
     <TouchableRipple disabled={disabled} onPress={onPress} style={[pickerMenuStyles.row, selected && { backgroundColor: color }]}>
@@ -306,7 +310,16 @@ export function IconRow({ icon, iconColor, label, selected, color, fg, disabled 
         <Text style={[pickerMenuStyles.rowLabel, { color: textColor }]} numberOfLines={1}>
           {label}
         </Text>
-        {trailing && <Icon source={trailing} size={18} color={textColor} />}
+        {detail !== undefined && (
+          <Text style={[styles.rowDetail, { color: textColor }]} numberOfLines={1}>
+            {detail}
+          </Text>
+        )}
+        {trailing && (
+          <View style={detail !== undefined && styles.trailingBesideDetail}>
+            <Icon source={trailing} size={18} color={textColor} />
+          </View>
+        )}
       </View>
     </TouchableRipple>
   )
@@ -373,7 +386,7 @@ export function MenuDivider({ color }: { color: string }) {
 // `renderSwatch` draws each swatch in place of its flat fill (inside the selected one's ring), with
 // the mark's contrast still taken from the swatch's own color.
 function ColorPage({ section, homeColor, fg, onBack }: { section: ProfilePickerColorSection; homeColor?: string; fg: string; onBack: () => void }) {
-  const { value, onChange, previewValue, swatches = defaultColors, label = 'Color', takenValue, allowSwapTaken } = section
+  const { value, onChange, previewValue, swatches = defaultColors, label = 'Color', takenValue, takenValues, allowSwapTaken } = section
   const renderSwatch = useProfileSwatchRenderer()
   const displayFor = previewValue ?? ((hex: string) => hex)
   return (
@@ -383,7 +396,8 @@ function ColorPage({ section, homeColor, fg, onBack }: { section: ProfilePickerC
         {swatches.map((swatch) => {
           const selected = swatch.value.toLowerCase() === value.toLowerCase()
           const isHomeColor = !!homeColor && swatch.value.toLowerCase() === homeColor.toLowerCase()
-          const taken = !selected && !!takenValue && swatch.value.toLowerCase() === takenValue.toLowerCase()
+          const swatchColor = swatch.value.toLowerCase()
+          const taken = !selected && (takenValue?.toLowerCase() === swatchColor || takenValues?.some((color) => color.toLowerCase() === swatchColor))
           const swappable = taken && !!allowSwapTaken
           const swatchDisplay = displayFor(swatch.value)
           const contrast = getContrastColor(swatchDisplay)
@@ -526,6 +540,11 @@ const styles = StyleSheet.create({
     paddingBottom: LIST_PADDING,
     paddingHorizontal: LIST_PADDING
   },
+  // An answer beside its question: small enough that a 10-letter one ("King Cobra") fits beside "Level".
+  rowDetail: {
+    fontSize: 12,
+    opacity: 0.7
+  },
   swatch: {
     alignItems: 'center',
     borderRadius: SWATCH_SIZE / 2,
@@ -559,6 +578,10 @@ const styles = StyleSheet.create({
     marginTop: GRID_TOP,
     rowGap: GRID_GAP,
     width: GRID_WIDTH
+  },
+  // The chevron's own side bearing, given to the answer beside it.
+  trailingBesideDetail: {
+    marginLeft: -4
   },
   trigger: {
     alignSelf: 'flex-start'

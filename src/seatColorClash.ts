@@ -1,13 +1,30 @@
-// Seat 2's color, moved off seat 1's when the two resolve to the same color. Each seat's color
-// comes from its own source (a selected profile's saved color, or a remembered guest/CPU color, see
-// createSeatColorsSlice), and picking a profile has no swap step the way a manual recolor does, so
-// a profile saved as the other seat's color would otherwise give both seats the same color. On a
-// clash, seat 2 takes seat 1's default color, or seat 2's default when seat 1 is already on its own
-// default. Colors compare case-insensitively. The result is for display, not for persisting: call
-// it wherever the two seats' colors are resolved, so a guest's or the CPU's remembered color is
-// left alone.
-export function avoidSeatColorClash(p1Color: string, p2Color: string, defaults: readonly [p1Default: string, p2Default: string]): string {
-  if (p2Color.toLowerCase() !== p1Color.toLowerCase()) return p2Color
-  const [p1Default, p2Default] = defaults
-  return p2Color.toLowerCase() === p1Default.toLowerCase() ? p2Default : p1Default
+// For a party, keeps each later seat off the colors already used by earlier seats, selecting the
+// first unused default on a clash. Colors compare case-insensitively. The result is for display,
+// not persistence, so profile and guest colors remain unchanged in storage.
+export function avoidSeatColorClash(colors: readonly string[], defaults: readonly string[]): string[]
+// The two-seat form remains the same for existing loadouts.
+export function avoidSeatColorClash(p1Color: string, p2Color: string, defaults: readonly [p1Default: string, p2Default: string]): string
+export function avoidSeatColorClash(p1ColorOrColors: string | readonly string[], p2ColorOrDefaults: string | readonly string[], defaults?: readonly [p1Default: string, p2Default: string]): string | string[] {
+  'worklet'
+  if (typeof p1ColorOrColors === 'string') {
+    const p2Color = p2ColorOrDefaults as string
+    if (p2Color.toLowerCase() !== p1ColorOrColors.toLowerCase()) return p2Color
+    const [p1Default, p2Default] = defaults!
+    return p2Color.toLowerCase() === p1Default.toLowerCase() ? p2Default : p1Default
+  }
+
+  const resolved: string[] = []
+  const used: string[] = []
+  for (const color of p1ColorOrColors) {
+    const normalized = color.toLowerCase()
+    if (!used.includes(normalized)) {
+      resolved.push(color)
+      used.push(normalized)
+      continue
+    }
+    const replacement = (p2ColorOrDefaults as readonly string[]).find((candidate) => !used.includes(candidate.toLowerCase()))
+    resolved.push(replacement ?? color)
+    used.push((replacement ?? color).toLowerCase())
+  }
+  return resolved
 }
