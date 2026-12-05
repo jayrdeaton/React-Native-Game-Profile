@@ -80,13 +80,20 @@ export function EditProfileRow({ icon, label, caption, onPress, disabled, checke
   )
 }
 
+// A row's own inset, all round its badge and text, so the press fills a rounded area with room inside
+// it (Jay, 2026-12-05, on Favorite: "missing the horizontal padding keeping the label and icon off the
+// edge of the pressable area"): the Settings sheet's toggle row's 12pt. Where it sits, the row is pulled
+// out by the same (EDIT_ROW_INSET as a negative margin: a section's rows, Edit Profile's Favorite), so
+// its badge and text stay in line with the form and only the pressed area reaches past it.
+export const EDIT_ROW_INSET = 12
+
 const styles = StyleSheet.create({
   badge: { alignItems: 'center', borderRadius: 10, height: 36, justifyContent: 'center', width: 36 },
-  row: { borderRadius: 12, overflow: 'hidden', paddingVertical: 10 },
+  row: { borderRadius: 12, overflow: 'hidden', paddingHorizontal: EDIT_ROW_INSET, paddingVertical: 10 },
   rowContent: { alignItems: 'center', flexDirection: 'row', gap: 12 },
   rowText: { flexShrink: 1 },
-  // hud's Settings rows sit 4 apart
-  rows: { gap: 4 },
+  // hud's Settings rows sit 4 apart, pulled out by their inset (EDIT_ROW_INSET)
+  rows: { gap: 4, marginHorizontal: -EDIT_ROW_INSET },
   // EditProfile's own: a section's label 8 above its fields
   section: { gap: 8 },
   sectionLabel: { fontSize: 12, fontWeight: '700', letterSpacing: 1 }

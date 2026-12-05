@@ -7,7 +7,7 @@ import { KeyboardAvoidingView, type LayoutChangeEvent, Platform, StyleSheet, use
 import { Icon, Text, TextInput } from 'react-native-paper'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import { EditProfileColorsContext, EditProfileRow, SectionLabel } from './EditProfileSection'
+import { EDIT_ROW_INSET, EditProfileColorsContext, EditProfileRow, SectionLabel } from './EditProfileSection'
 import { IdentityChip } from './IdentityChip'
 import { CONTENT_SIDE, DONE_GUTTER, FIRST_LINE_HEIGHT, FIRST_LINE_TOP, landscapeSide } from './landscapePage'
 import { useProfileSwatchRenderer } from './ProfileColorContext'
@@ -338,9 +338,11 @@ const styles = StyleSheet.create({
     fontWeight: '700'
   },
   // Its row's padding hangs past the tag field, which is 12pt shorter, so the label and the hint stay as
-  // close to the field as Name's.
+  // close to the field as Name's; and past the form's right edge by the row's own inset (EDIT_ROW_INSET),
+  // so its text ends in line with the fields above and below while its press has room round it.
   favorite: {
     flexShrink: 1,
+    marginHorizontal: -EDIT_ROW_INSET,
     marginVertical: -6
   },
   form: {

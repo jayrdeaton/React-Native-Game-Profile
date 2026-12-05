@@ -6,7 +6,7 @@ import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native'
 import { Icon, Text } from 'react-native-paper'
 
 import { groupProfiles, hasFavoritesDivider } from './favorites'
-import { IconRow, MenuDivider, pickerContentSize, PickerMenu, pickerMenuStyles, type ProfilePickerAlignResult, type ProfilePickerColorSection, type ProfilePickerContentSize } from './PickerMenu'
+import { IconRow, MenuDivider, MenuHeading, pickerContentSize, PickerMenu, pickerMenuStyles, type ProfilePickerAlignResult, type ProfilePickerColorSection, type ProfilePickerContentSize } from './PickerMenu'
 import { ProfileChip } from './ProfileChip'
 import { useProfileColorPreview } from './ProfileColorContext'
 import { Profile } from './types'
@@ -25,11 +25,13 @@ export type { ProfilePickerAlignResult, ProfilePickerColorSection, ProfilePicker
 // so a host supplying its own placement through `alignOverride` can size that placement hook (its
 // own useAutoAlign/useZoneClampedAlign call) to match the popover it is actually positioning,
 // instead of copying these constants and drifting whenever they change here. Given the profiles
-// themselves it counts the divider under the favorites too; given a count, rows only.
-export function getProfilePickerContentSize(profiles: number | readonly Profile[], hasManageRow = false, colorSection?: Pick<ProfilePickerColorSection, 'swatches' | 'caption'>): ProfilePickerContentSize {
+// themselves it counts the divider under the favorites too; given a count, rows only. `hasHeading`
+// counts the heading over the player rows (the picker's `heading`, on unless it's null), so a host
+// sizing a picker with the default heading needn't pass it.
+export function getProfilePickerContentSize(profiles: number | readonly Profile[], hasManageRow = false, colorSection?: Pick<ProfilePickerColorSection, 'swatches' | 'caption'>, hasHeading = true): ProfilePickerContentSize {
   const profileCount = typeof profiles === 'number' ? profiles : profiles.length
   const dividerCount = typeof profiles !== 'number' && hasFavoritesDivider(groupProfiles(profiles)) ? 1 : 0
-  return pickerContentSize(profileCount + 1 + (hasManageRow ? 1 : 0), colorSection, dividerCount)
+  return pickerContentSize(profileCount + 1 + (hasManageRow ? 1 : 0), colorSection, dividerCount, hasHeading ? 1 : 0)
 }
 
 interface ProfilePickerProps<P extends Profile> {
@@ -81,6 +83,11 @@ interface ProfilePickerProps<P extends Profile> {
   // reusing this same component for its own picker).
   nullLabel?: string
   nullIcon?: string
+  // A heading over the player rows (the null row and the profiles), under the Color row's divider:
+  // the same heading as an OptionPicker option's, so a seat's menu names its players as the opponent
+  // menu names its CPU (Jay, 2026-12-05: "this would have a title to match"). Defaults to 'Players';
+  // null (or '') leaves it off. Counted by getProfilePickerContentSize's `hasHeading`.
+  heading?: string | null
   onSelect: (profile: P | null) => void
   // Renders a row for navigating to a dedicated create/rename/delete screen - omit to hide it
   // entirely. This component never manages profiles itself (see ProfilesManager for that); this is
@@ -120,7 +127,7 @@ interface ProfilePickerProps<P extends Profile> {
 // it keeps this popover from needing its own destructive-delete confirmation. Fully prop-driven -
 // no internal profile-storage access of its own, so the host app stays the one place that reads
 // its own persistence hook.
-export function ProfilePicker<P extends Profile>({ idPrefix, host, profiles, selectedId, takenId, takenIds, color, dark, align, alignOverride, guestLabel, caption, nullLabel = 'Player', nullIcon = 'account-off-outline', onSelect, onManage, colorSection, triggerStyle }: ProfilePickerProps<P>) {
+export function ProfilePicker<P extends Profile>({ idPrefix, host, profiles, selectedId, takenId, takenIds, color, dark, align, alignOverride, guestLabel, caption, nullLabel = 'Player', nullIcon = 'account-off-outline', heading = 'Players', onSelect, onManage, colorSection, triggerStyle }: ProfilePickerProps<P>) {
   const id = `${idPrefix}-profile`
   // A selected row fills with the profile's drawn color, the same one its ProfileChip would show.
   const colorPreview = useProfileColorPreview()
@@ -133,8 +140,8 @@ export function ProfilePicker<P extends Profile>({ idPrefix, host, profiles, sel
   const groups = useMemo(() => groupProfiles(profiles), [profiles])
   const sortedProfiles = [...groups.favorites, ...groups.others]
   const dividerBefore = hasFavoritesDivider(groups) ? groups.others[0] : null
-  // Null row + each saved profile + (if passed) the manage row.
-  const contentSize = getProfilePickerContentSize(profiles, !!onManage, colorSection)
+  // The heading, the null row + each saved profile + (if passed) the manage row.
+  const contentSize = getProfilePickerContentSize(profiles, !!onManage, colorSection, !!heading)
   // `takenId` exactly as before; a `takenIds` entry skips this picker's own selection.
   const isTaken = (profileId: string) => profileId === takenId || (profileId !== selectedId && !!takenIds?.includes(profileId))
 
@@ -171,6 +178,7 @@ export function ProfilePicker<P extends Profile>({ idPrefix, host, profiles, sel
 
   return (
     <PickerMenu id={id} host={host} color={color} dark={dark} label={selectedProfile?.name ?? guestLabel} caption={caption} chip={colorSection ? { tag: selectedProfile?.tag, icon: selectedProfile ? 'account' : nullIcon } : undefined} colorSection={colorSection} homeColor={selectedProfile?.color} contentSize={contentSize} align={align} alignOverride={alignOverride} triggerStyle={triggerStyle} footer={manageFooter}>
+      {heading ? <MenuHeading title={heading} fg={fg} /> : null}
       <IconRow icon={nullIcon} label={nullLabel} selected={selectedId === null} color={color} fg={fg} onPress={handleSelectGuest} />
 
       {sortedProfiles.map((profile) => {

@@ -8,6 +8,7 @@ import { Icon, Text } from 'react-native-paper'
 import { IdentityChip } from '../IdentityChip'
 import { getOptionPickerContentSize, OptionPicker, OptionPickerOption } from '../OptionPicker'
 import { getProfilePickerContentSize, ProfilePickerAlignResult, ProfilePickerColorSection } from '../ProfilePicker'
+import type { Profile } from '../types'
 
 // The same stand-ins as ProfilePicker.test.tsx (see its comment for why each peer is mocked).
 jest.mock('@rific/auto-paper', () => ({
@@ -21,6 +22,7 @@ jest.mock('@rific/feedback-press', () => ({
 }))
 
 jest.mock('@tastic/hud/chrome', () => ({
+  MONO_FONT: 'monospace',
   useLettering: jest.fn(() => ({})),
   PopoverBody: jest.fn((props: { visible?: boolean; children?: unknown }) => (props.visible ? (props.children ?? null) : null)),
   useAutoAlign: jest.fn(() => ({
@@ -189,6 +191,72 @@ describe('OptionPicker', () => {
     expect(getOptionPickerContentSize(OPTIONS)).toEqual(getOptionPickerContentSize(3))
   })
 
+  // Jay, 2026-12-05, on the opponent menu (a CPU's levels, then Player): it "should have a cpu title".
+  it('heads an option that asks for one, under its divider, and is sized for it', () => {
+    const headed: OptionPickerOption<string>[] = [
+      { value: 'easy', label: 'Garter', heading: 'CPU' },
+      { value: 'normal', label: 'Rattler' },
+      { value: 'person', label: 'Player', dividerBefore: true, heading: 'People' }
+    ]
+    render(<OptionPicker id={ID} host={makeHost(ID)} options={headed} value='normal' onChange={jest.fn()} color='#123456' dark icon='robot' />)
+    expect(texts()).toEqual(['RATTLER', 'CPU', 'Garter', 'Rattler', 'People', 'Player'])
+    const header = (title: string) => mockText.mock.calls.findIndex((call) => (call[0] as { children?: unknown; accessibilityRole?: string }).children === title && (call[0] as { accessibilityRole?: string }).accessibilityRole === 'header')
+    expect(header('CPU')).toBeGreaterThan(-1)
+    // The divider above Player's group comes before its heading.
+    const flat = (style: unknown): Record<string, unknown> => Object.assign({}, ...[style].flat(Infinity).filter(Boolean))
+    const dividerOrder = mockView.mock.invocationCallOrder[mockView.mock.calls.findIndex((call) => flat((call[0] as { style?: unknown }).style).height === 1)]
+    expect(dividerOrder).toBeLessThan(mockText.mock.invocationCallOrder[header('People')])
+    const style = flat((mockText.mock.calls[header('CPU')][0] as { style?: unknown }).style)
+    expect(style).toMatchObject({ fontFamily: 'monospace', fontWeight: 'bold', textTransform: 'uppercase', color: '#FFFFFF', opacity: 0.6 })
+
+    // 8 * 2 + 3 rows + a divider + two 24pt headings.
+    expect(getOptionPickerContentSize(headed)).toEqual({ width: 220, height: 16 + 3 * 36 + 9 + 2 * 24 })
+  })
+
+  // The shell's opponent menu lists the profiles too (Jay, 2026-12-05: "when Im playing one of my kids,
+  // I can just select them myself").
+  describe('a profile row', () => {
+    const KID = { id: 'kid', name: 'Riley', color: '#AA0000', tag: 'RY' } as Profile
+    const TAKEN = { id: 'jay', name: 'Jay', color: '#0000AA', tag: 'JD' } as Profile
+    const PEOPLE: OptionPickerOption<string>[] = [
+      { value: 'cpu', label: 'Medium', heading: 'CPU' },
+      { value: 'person', label: 'Player', dividerBefore: true, heading: 'Players' },
+      { value: 'profile:kid', label: 'Riley', profile: KID },
+      { value: 'profile:jay', label: 'Jay', profile: TAKEN, disabled: true }
+    ]
+    const renderPeople = (value: string, host = makeHost(ID), onChange = jest.fn()) => {
+      render(<OptionPicker id={ID} host={host} options={PEOPLE} value={value} onChange={onChange} color='#123456' dark icon='robot' />)
+      return { host, onChange }
+    }
+    const chips = () => mockIdentityChip.mock.calls.map((call) => call[0] as { color: string; tag?: string; filled?: boolean })
+
+    it('leads with their chip, their tag in their color, in place of an icon', () => {
+      renderPeople('cpu')
+      // The trigger's chip, then Riley's and Jay's
+      expect(chips().slice(1)).toEqual([expect.objectContaining({ color: '#AA0000', tag: 'RY', filled: true }), expect.objectContaining({ color: '#0000AA', tag: 'JD', filled: true })])
+      const rowIcons = mockIcon.mock.calls.map((call) => (call[0] as { source: string }).source).filter((source) => source !== 'menu-down')
+      // Medium and Player keep the chip's icon; the profiles draw none
+      expect(rowIcons).toEqual(['robot', 'robot'])
+    })
+
+    it('fills with their own color while picked, and the button shows their chip and name', () => {
+      renderPeople('profile:kid')
+      expect(texts()[0]).toBe('RILEY')
+      expect(chips()[0]).toMatchObject({ color: '#123456', tag: 'RY', icon: 'account' })
+      // calls: [0] trigger, then Medium, Player, Riley, Jay
+      expect(mockTouchableRipple.mock.calls[3][0].style).toContainEqual({ backgroundColor: '#AA0000' })
+      // Their chip unfilled on their own fill
+      expect(chips()[1]).toMatchObject({ tag: 'RY', filled: false })
+    })
+
+    it("picks a profile, and can't pick one marked disabled", () => {
+      const { onChange } = renderPeople('cpu')
+      act(() => (mockTouchableRipple.mock.calls[3][0] as { onPress: () => void }).onPress())
+      expect(onChange).toHaveBeenCalledWith('profile:kid')
+      expect(mockTouchableRipple.mock.calls[4][0]).toMatchObject({ disabled: true })
+    })
+  })
+
   it('is sized one row per option, plus the Color row or the color page', () => {
     expect(getOptionPickerContentSize(3)).toEqual({ width: 220, height: 16 + 3 * 36 })
     // The color page is taller than three rows and the Color row; the same page as a profile picker's.
@@ -288,6 +356,19 @@ describe('OptionPicker', () => {
       act(() => ripple('Solitaire').onPress())
       act(() => ripple('Solitaire').onPress())
       expect(texts().slice(-3)).toEqual(['All Games', 'Solitaire', 'Two Player'])
+    })
+
+    it("heads an option on a group's page too, and sizes the page for it", () => {
+      const grouped: OptionPickerOption<string>[] = [
+        { value: 'a', label: 'A' },
+        { value: 'g', label: 'G', options: [{ value: 'g1', label: 'G1', heading: 'Some' }, ...Array.from({ length: 5 }, (_, i) => ({ value: `g${i + 2}`, label: `G${i + 2}` }))] }
+      ]
+      // The page: a back row, six options and the heading.
+      expect(getOptionPickerContentSize(grouped)).toEqual({ width: 220, height: 16 + 7 * 36 + 24 })
+      render(<OptionPicker id={ID} host={makeHost(ID)} options={grouped} value='a' onChange={jest.fn()} color='#123456' dark icon='robot' />)
+      expect(texts()).not.toContain('Some')
+      act(() => ripple('G').onPress())
+      expect(texts()).toContain('Some')
     })
 
     it("is sized for the tallest page: the top list, or a group's back row and options", () => {

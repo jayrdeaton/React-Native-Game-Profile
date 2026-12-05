@@ -36,6 +36,7 @@ jest.mock('@rific/feedback-press', () => ({
 }))
 
 jest.mock('@tastic/hud/chrome', () => ({
+  MONO_FONT: 'monospace',
   useLettering: jest.fn(() => ({})),
   PopoverBody: jest.fn((props: { visible?: boolean; children?: unknown }) => (props.visible ? (props.children ?? null) : null)),
   useAutoAlign: jest.fn(() => ({
@@ -105,6 +106,7 @@ interface Overrides {
   guestLabel?: string
   nullLabel?: string
   nullIcon?: string
+  heading?: string | null
   onSelect?: (profile: Profile | null) => void
   onManage?: () => void
   colorSection?: ProfilePickerColorSection
@@ -115,7 +117,7 @@ function renderPicker(overrides: Overrides = {}) {
   const host = overrides.host ?? makeHost(null)
   const onSelect = overrides.onSelect ?? jest.fn()
   const utils = render(
-    <ProfilePicker idPrefix={ID_PREFIX} host={host} profiles={overrides.profiles ?? PROFILES} selectedId={overrides.selectedId ?? null} takenId={overrides.takenId} takenIds={overrides.takenIds} color={overrides.color ?? '#123456'} dark={overrides.dark ?? false} align={overrides.align} alignOverride={overrides.alignOverride} guestLabel={overrides.guestLabel ?? 'guest'} caption={overrides.caption} nullLabel={overrides.nullLabel} nullIcon={overrides.nullIcon} onSelect={onSelect} onManage={overrides.onManage} colorSection={overrides.colorSection} triggerStyle={overrides.triggerStyle} />,
+    <ProfilePicker idPrefix={ID_PREFIX} host={host} profiles={overrides.profiles ?? PROFILES} selectedId={overrides.selectedId ?? null} takenId={overrides.takenId} takenIds={overrides.takenIds} color={overrides.color ?? '#123456'} dark={overrides.dark ?? false} align={overrides.align} alignOverride={overrides.alignOverride} guestLabel={overrides.guestLabel ?? 'guest'} caption={overrides.caption} nullLabel={overrides.nullLabel} nullIcon={overrides.nullIcon} {...('heading' in overrides && { heading: overrides.heading })} onSelect={onSelect} onManage={overrides.onManage} colorSection={overrides.colorSection} triggerStyle={overrides.triggerStyle} />,
     overrides.preview || overrides.renderSwatch
       ? {
           wrapper: ({ children }) => (
@@ -146,6 +148,9 @@ const triggerViewProps = () => mockView.mock.calls.map((call) => call[0] as { co
 beforeEach(() => {
   jest.clearAllMocks()
 })
+
+// The heading over the player rows: 6 + a 16pt line + 2.
+const HEADING = 24
 
 describe('ProfilePicker', () => {
   describe('trigger', () => {
@@ -197,6 +202,35 @@ describe('ProfilePicker', () => {
     })
   })
 
+  // Jay, 2026-12-05, on seat 1's menu: "this would have a title to match" the opponent menu's CPU.
+  describe('open popover - the heading over the players', () => {
+    const heading = (title: string) => findText(title) as { style?: unknown[]; accessibilityRole?: string } | undefined
+
+    it('heads the player rows with Players by default, under the Color row, as a header', () => {
+      renderPicker({ host: makeHost(TRIGGER_ID), colorSection: { value: '#123456', onChange: jest.fn() } })
+      expect(heading('Players')).toMatchObject({ accessibilityRole: 'header' })
+      const order = mockText.mock.calls.map(textChildrenOf).filter((child) => ['Color', 'Players', 'Player', 'Amy'].includes(child as string))
+      expect(order).toEqual(['Color', 'Players', 'Player', 'Amy'])
+    })
+
+    it("is hud's menu title: small bold spaced capitals in the monospace, in the menu's muted text", () => {
+      renderPicker({ host: makeHost(TRIGGER_ID), dark: true })
+      const style = Object.assign({}, ...(heading('Players')!.style as object[]).flat(9).filter(Boolean))
+      expect(style).toMatchObject({ fontFamily: 'monospace', fontSize: 12, fontWeight: 'bold', letterSpacing: 1, textTransform: 'uppercase', color: '#FFFFFF', opacity: 0.6, paddingHorizontal: 12, paddingTop: 6, paddingBottom: 2, lineHeight: 16 })
+    })
+
+    it('takes a heading of its own, or none with null', () => {
+      const { unmount } = renderPicker({ host: makeHost(TRIGGER_ID), heading: 'Seat' })
+      expect(heading('Seat')).toBeDefined()
+      expect(heading('Players')).toBeUndefined()
+      unmount()
+      jest.clearAllMocks()
+      renderPicker({ host: makeHost(TRIGGER_ID), heading: null })
+      expect(mockText.mock.calls.some((call) => (call[0] as { accessibilityRole?: string }).accessibilityRole === 'header')).toBe(false)
+      expect(mockUseAutoAlign.mock.lastCall![2]).toBe(16 + (PROFILES.length + 1) * 36)
+    })
+  })
+
   describe('open popover - null/guest row', () => {
     it('selects guest (null) and closes the popover on press', () => {
       const { host, onSelect } = renderPicker({ host: makeHost(TRIGGER_ID), selectedId: AMY.id })
@@ -242,10 +276,10 @@ describe('ProfilePicker', () => {
       renderPicker({ host: makeHost(TRIGGER_ID), profiles })
       expect(mockProfileChip.mock.calls.map((call) => (call[0] as { profile: Profile }).profile.name)).toEqual(['Zoe', 'Amy', 'Mike'])
       expect(dividers()).toEqual([expect.objectContaining({ backgroundColor: '#123456' })])
-      expect(mockUseAutoAlign.mock.lastCall![2]).toBe(16 + 4 * 36 + 9)
-      // A count can't know who's a favorite: rows only.
-      expect(getProfilePickerContentSize(profiles).height).toBe(16 + 4 * 36 + 9)
-      expect(getProfilePickerContentSize(profiles.length).height).toBe(16 + 4 * 36)
+      expect(mockUseAutoAlign.mock.lastCall![2]).toBe(16 + HEADING + 4 * 36 + 9)
+      // A count can't know who's a favorite: rows only (and the heading).
+      expect(getProfilePickerContentSize(profiles).height).toBe(16 + HEADING + 4 * 36 + 9)
+      expect(getProfilePickerContentSize(profiles.length).height).toBe(16 + HEADING + 4 * 36)
     })
 
     it('draws no divider with no favorites, or nothing but favorites', () => {
@@ -254,7 +288,7 @@ describe('ProfilePicker', () => {
       unmount()
       renderPicker({ host: makeHost(TRIGGER_ID), profiles: PROFILES.map((p) => ({ ...p, favorite: true })) })
       expect(dividers()).toEqual([])
-      expect(mockUseAutoAlign.mock.lastCall![2]).toBe(16 + 4 * 36)
+      expect(mockUseAutoAlign.mock.lastCall![2]).toBe(16 + HEADING + 4 * 36)
     })
 
     it('does not mutate the profiles array it was given', () => {
@@ -393,23 +427,23 @@ describe('ProfilePicker', () => {
   })
 
   describe('popover sizing and alignment', () => {
-    it('sizes the popover content for the null row plus every profile row', () => {
+    it('sizes the popover content for the heading, the null row and every profile row', () => {
       renderPicker({ host: makeHost(null) })
       const [, contentWidth, contentHeight] = mockUseAutoAlign.mock.calls[0]
       expect(contentWidth).toBe(220)
-      expect(contentHeight).toBe(8 * 2 + (PROFILES.length + 1) * 36) // 160
+      expect(contentHeight).toBe(8 * 2 + HEADING + (PROFILES.length + 1) * 36) // 184
     })
 
     it('accounts for the extra manage row when onManage is passed', () => {
       renderPicker({ host: makeHost(null), onManage: jest.fn() })
       const [, , contentHeight] = mockUseAutoAlign.mock.calls[0]
-      expect(contentHeight).toBe(8 * 2 + (PROFILES.length + 2) * 36) // 196
+      expect(contentHeight).toBe(8 * 2 + HEADING + (PROFILES.length + 2) * 36) // 220
     })
 
-    it('shrinks to just the null row when there are no profiles', () => {
+    it('shrinks to just the heading and the null row when there are no profiles', () => {
       renderPicker({ host: makeHost(null), profiles: [] })
       const [, , contentHeight] = mockUseAutoAlign.mock.calls[0]
-      expect(contentHeight).toBe(8 * 2 + 1 * 36) // 52
+      expect(contentHeight).toBe(8 * 2 + HEADING + 1 * 36) // 76
     })
 
     it('passes the open flag through to useAutoAlign', () => {
@@ -438,12 +472,12 @@ describe('ProfilePicker', () => {
     it('calls useAutoAlign with exactly (open, popover width, content height)', () => {
       renderPicker({ host: makeHost(null) })
       expect(mockUseAutoAlign).toHaveBeenCalledTimes(1)
-      expect(mockUseAutoAlign).toHaveBeenCalledWith(false, 220, 160)
+      expect(mockUseAutoAlign).toHaveBeenCalledWith(false, 220, 184)
     })
 
     it("passes open=true once its own trigger id is the host's open one", () => {
       renderPicker({ host: makeHost(TRIGGER_ID) })
-      expect(mockUseAutoAlign).toHaveBeenCalledWith(true, 220, 160)
+      expect(mockUseAutoAlign).toHaveBeenCalledWith(true, 220, 184)
     })
 
     it("attaches the hook's own triggerRef to the measured trigger view", () => {
@@ -489,7 +523,7 @@ describe('ProfilePicker', () => {
 
     it('still calls useAutoAlign (hooks cannot be conditional), sized identically', () => {
       renderPicker({ host: makeHost(TRIGGER_ID), alignOverride: override })
-      expect(mockUseAutoAlign).toHaveBeenCalledWith(true, 220, 160)
+      expect(mockUseAutoAlign).toHaveBeenCalledWith(true, 220, 184)
     })
 
     it("has the same shape as what @tastic/hud's own useAutoAlign returns (compile-time guard, both directions)", () => {
@@ -506,21 +540,25 @@ describe('ProfilePicker', () => {
 
   describe('getProfilePickerContentSize', () => {
     it.each([
-      [0, 52],
-      [1, 88],
-      [2, 124],
-      [5, 232]
-    ])('is 220 wide and %i profile(s) tall = 8*2 + (n + 1) * 36 = %i without a manage row', (profileCount, height) => {
+      [0, 76],
+      [1, 112],
+      [2, 148],
+      [5, 256]
+    ])('is 220 wide and %i profile(s) tall = 8*2 + 24 (the heading) + (n + 1) * 36 = %i without a manage row', (profileCount, height) => {
       expect(getProfilePickerContentSize(profileCount)).toEqual({ width: 220, height })
     })
 
     it.each([
-      [0, 88],
-      [1, 124],
-      [2, 160],
-      [5, 268]
+      [0, 112],
+      [1, 148],
+      [2, 184],
+      [5, 292]
     ])('adds exactly one 36pt row for the manage row: %i profile(s) -> %i', (profileCount, height) => {
       expect(getProfilePickerContentSize(profileCount, true)).toEqual({ width: 220, height })
+    })
+
+    it('leaves the heading out for a picker without one', () => {
+      expect(getProfilePickerContentSize(2, true, undefined, false)).toEqual({ width: 220, height: 16 + 4 * 36 })
     })
 
     it('is the exact size the component hands useAutoAlign, with and without a manage row', () => {
@@ -869,9 +907,9 @@ describe('ProfilePicker', () => {
     })
 
     it('is sized as the taller page: the list with the Color row and its divider, or the back row and 4 rows of swatches', () => {
-      // List: 8 * 2 + (2 profiles + null + Manage) * 36 + Color row (48 with a caption, 36 without) + divider 9.
-      expect(getProfilePickerContentSize(2, true, { caption: 'Solitaire only' }).height).toBe(16 + 4 * 36 + 48 + 9)
-      expect(getProfilePickerContentSize(2, true, {}).height).toBe(16 + 4 * 36 + 36 + 9)
+      // List: 8 * 2 + the heading + (2 profiles + null + Manage) * 36 + Color row (48 with a caption, 36 without) + divider 9.
+      expect(getProfilePickerContentSize(2, true, { caption: 'Solitaire only' }).height).toBe(16 + HEADING + 4 * 36 + 48 + 9)
+      expect(getProfilePickerContentSize(2, true, {}).height).toBe(16 + HEADING + 4 * 36 + 36 + 9)
       // Color page: 8 * 2 + back row 36 + 4 + (4 * 28 + 3 * 9) + 8 = 203, taller than a short list.
       expect(getProfilePickerContentSize(0, false, { caption: 'Solitaire only' }).height).toBe(16 + 36 + 4 + 4 * 28 + 3 * 9 + 8)
     })

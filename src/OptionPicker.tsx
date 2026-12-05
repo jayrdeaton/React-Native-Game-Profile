@@ -2,7 +2,8 @@ import type { PopoverHost } from '@tastic/hud/chrome'
 import { Fragment, useState } from 'react'
 import { type StyleProp, type ViewStyle } from 'react-native'
 
-import { BackRow, IconRow, MenuDivider, pickerContentSize, PickerMenu, type ProfilePickerAlignResult, type ProfilePickerColorSection, type ProfilePickerContentSize } from './PickerMenu'
+import { BackRow, IconRow, MenuDivider, MenuHeading, pickerContentSize, PickerMenu, type ProfilePickerAlignResult, type ProfilePickerColorSection, type ProfilePickerContentSize } from './PickerMenu'
+import type { Profile } from './types'
 
 export interface OptionPickerOption<T extends string> {
   value: T
@@ -16,9 +17,20 @@ export interface OptionPickerOption<T extends string> {
   // different kind of choice (a person after a CPU's levels). Ignored on the first option, which the
   // Color row's own divider, or nothing, already sits above.
   dividerBefore?: boolean
+  // A heading above this row (under its divider), naming the kind of choice it starts: the opponent
+  // menu's CPU over the CPU's levels (Jay, 2026-12-05: "should have a cpu title"). The same heading as
+  // ProfilePicker's over its players. On any option, the first included.
+  heading?: string
   // What the pill says while this option is picked, where its row's label alone wouldn't do: a group's
   // "All" row, which the pill names by its group ("Two Player"). Its label otherwise.
   triggerLabel?: string
+  // A person's row: led by their ProfileChip (their tag in their color) in place of `icon`, filled with
+  // their color while picked, and the button shows their chip once it is (the shell's opponent menu, which
+  // lists the profiles so player 1 can seat someone themselves: Jay, 2026-12-05, "when Im playing one of
+  // my kids, I can just select them myself").
+  profile?: Profile
+  // Faded and not pickable (another seat's profile, as ProfilePicker's `takenId`).
+  disabled?: boolean
   // A group: a row with a chevron that swaps the menu for a page of these options under a back row,
   // as the Color row does (a stats screen's games, Solitaire and Two Player). A group's own `value` is
   // never picked: its row fills while the option picked is one of its own.
@@ -27,6 +39,14 @@ export interface OptionPickerOption<T extends string> {
 
 function hasDividerBefore(option: OptionPickerOption<string>, index: number): boolean {
   return index > 0 && !!option.dividerBefore
+}
+
+// The dividers and headings among a list of options, for its size.
+function dividerCount(options: readonly OptionPickerOption<string>[]): number {
+  return options.filter(hasDividerBefore).length
+}
+function headingCount(options: readonly OptionPickerOption<string>[]): number {
+  return options.filter((option) => !!option.heading).length
 }
 
 // The option picked, anywhere in the groups.
@@ -44,13 +64,13 @@ function findOption<T extends string>(options: readonly OptionPickerOption<T>[],
 // getProfilePickerContentSize, for a host that places this picker itself through `alignOverride` (a
 // @tastic/split-screen zone's useZoneClampedAlign, for one). Given the options themselves it counts
 // their dividers too, and a group's page (its back row and its options) where that's taller; given a
-// count, rows only.
+// count, rows only. Headings (an option's `heading`) are counted the same way.
 export function getOptionPickerContentSize(options: number | readonly OptionPickerOption<string>[], colorSection?: Pick<ProfilePickerColorSection, 'swatches' | 'caption'>): ProfilePickerContentSize {
   if (typeof options === 'number') return pickerContentSize(options, colorSection)
-  const list = pickerContentSize(options.length, colorSection, options.filter(hasDividerBefore).length)
+  const list = pickerContentSize(options.length, colorSection, dividerCount(options), headingCount(options))
   return options.reduce((size, option) => {
     if (!option.options) return size
-    const page = pickerContentSize(option.options.length + 1, undefined, option.options.filter(hasDividerBefore).length)
+    const page = pickerContentSize(option.options.length + 1, undefined, dividerCount(option.options), headingCount(option.options))
     return page.height > size.height ? page : size
   }, list)
 }
@@ -109,12 +129,13 @@ export function OptionPicker<T extends string>({ id, host, options, value, onCha
     list.map((option, index) => (
       <Fragment key={option.value}>
         {hasDividerBefore(option, index) && <MenuDivider color={color} />}
-        {option.options ? <IconRow icon={option.icon ?? rowIcon} iconColor={option.color} label={option.label} selected={!!findOption(option.options, value)} color={color} fg={fg} trailing='chevron-right' onPress={() => setGroupValue(option.value)} /> : <IconRow icon={option.icon ?? rowIcon} iconColor={option.color} label={option.label} selected={option.value === value} color={color} fg={fg} onPress={() => handleSelect(option)} />}
+        {option.heading && <MenuHeading title={option.heading} fg={fg} />}
+        {option.options ? <IconRow icon={option.icon ?? rowIcon} iconColor={option.color} label={option.label} selected={!!findOption(option.options, value)} color={color} fg={fg} trailing='chevron-right' onPress={() => setGroupValue(option.value)} /> : <IconRow icon={option.icon ?? rowIcon} iconColor={option.color} profile={option.profile} label={option.label} selected={option.value === value} color={color} fg={fg} disabled={option.disabled} onPress={() => handleSelect(option)} />}
       </Fragment>
     ))
 
   return (
-    <PickerMenu id={id} host={host} color={color} dark={dark} label={selected?.triggerLabel ?? selected?.label ?? ''} caption={caption} chip={{ icon }} colorSection={group ? undefined : colorSection} contentSize={getOptionPickerContentSize(options, colorSection)} align={align} alignOverride={alignOverride} triggerStyle={triggerStyle} pageKey={group ? group.value : undefined}>
+    <PickerMenu id={id} host={host} color={color} dark={dark} label={selected?.triggerLabel ?? selected?.label ?? ''} caption={caption} chip={selected?.profile ? { tag: selected.profile.tag, icon: 'account' } : { icon }} colorSection={group ? undefined : colorSection} contentSize={getOptionPickerContentSize(options, colorSection)} align={align} alignOverride={alignOverride} triggerStyle={triggerStyle} pageKey={group ? group.value : undefined}>
       {group ? (
         <>
           <BackRow label={group.label} fg={fg} onPress={() => setGroupValue(null)} />

@@ -303,6 +303,14 @@ describe('EditProfileScreen: Favorite', () => {
     expect(hasTextContaining(FAVORITE_CAPTION)).toBe(true)
   })
 
+  // Jay, 2026-12-05: "missing the horizontal padding keeping the label and icon off the edge of the pressable area".
+  it('keeps its badge and text 12pt in from its pressed area, which reaches past the form by as much so the text stays in line', () => {
+    renderScreen()
+    expect(flat(row().style)).toMatchObject({ paddingHorizontal: 12, paddingVertical: 10, borderRadius: 12 })
+    const holder = findLastProps(mockView, (props) => [props.children].flat().some((child: any) => child?.props?.value !== undefined && [child?.props?.children].flat().some((inner: any) => inner?.props?.testID === 'profile-favorite')))
+    expect(flat(holder.style)).toMatchObject({ marginHorizontal: -12, marginVertical: -6 })
+  })
+
   it('makes a new profile a favorite', () => {
     const { onCreate } = renderScreen()
     act(() => lastTextInputProps('Name').onChangeText('Kid'))
@@ -522,6 +530,14 @@ describe("EditProfileScreen: the headings' lettering", () => {
 
   afterEach(() => {
     jest.mocked(useLettering).mockReturnValue({})
+  })
+
+  it("pads a game's rows as Favorite's, pulled out by as much so they stay in line with the heading", () => {
+    renderScreen({ profileId: 'a', fgMuted: '#999999', sections: onlineSection })
+    const showRow = findLastProps(mockTouchableRipple, (props) => props.accessibilityLabel === 'Show on Public Boards, Strangers see your tag')
+    expect(flat(showRow.style)).toMatchObject({ paddingHorizontal: 12 })
+    const rows = findLastProps(mockView, (props) => [props.children].flat().some((child: any) => child?.type === EditProfileRow))
+    expect(flat(rows.style)).toMatchObject({ gap: 4, marginHorizontal: -12 })
   })
 
   it('are small bold capitals in the muted color without a game lettering', () => {

@@ -1,14 +1,16 @@
 import { defaultColors, FadingScrollView, getContrastColor, type SeedColor } from '@rific/auto-paper'
 import { TouchableRipple } from '@rific/feedback-press'
 import type { PopoverHost, ViewInstance } from '@tastic/hud/chrome'
-import { PopoverBody, useAutoAlign, useLettering } from '@tastic/hud/chrome'
+import { MONO_FONT, PopoverBody, useAutoAlign, useLettering } from '@tastic/hud/chrome'
 import { ReactNode, RefObject, useState } from 'react'
 import { type LayoutChangeEvent, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native'
 import { Icon, Text } from 'react-native-paper'
 
 import { IdentityChip } from './IdentityChip'
-import { useProfileSwatchRenderer } from './ProfileColorContext'
+import { ProfileChip } from './ProfileChip'
+import { useProfileDisplayColor, useProfileSwatchRenderer } from './ProfileColorContext'
 import { drawSwatch, SwatchLayer } from './SwatchLayer'
+import type { Profile } from './types'
 
 // The trigger and popover ProfilePicker, OptionPicker and QuestionPicker share: a name trigger (or the chip pill),
 // a bordered menu of rows, and with a `colorSection` a Color row that swaps the menu for a page of
@@ -52,6 +54,12 @@ const COLOR_CAPTION_LINE = 16
 // Every divider in the menu (under the Color row, over Manage, and between an OptionPicker's groups
 // of options): 1pt plus 4pt above and below.
 const DIVIDER_HEIGHT = 9
+// A heading over a group of rows (MenuHeading: ProfilePicker's players, an OptionPicker option's
+// `heading`): one 16pt line with 6pt above and 2pt below, as @tastic/hud's SectionedDropdown menu titles.
+const HEADING_LINE = 16
+const HEADING_TOP = 6
+const HEADING_BOTTOM = 2
+const HEADING_HEIGHT = HEADING_TOP + HEADING_LINE + HEADING_BOTTOM
 // The color page: a back row, then the grid with this much space above and below it.
 const GRID_TOP = 4
 const GRID_BOTTOM = 8
@@ -119,10 +127,10 @@ function colorPageHeight(swatches: SeedColor[]) {
 // and the swatches), so one placement fits whichever page is showing. It leaves out the menu's 2pt
 // border and the Manage divider, ~13pt in all, so treat it as a placement estimate, not a
 // pixel-exact measurement. `dividerCount` is the dividers between the rows (an OptionPicker's
-// `dividerBefore`). getProfilePickerContentSize and getOptionPickerContentSize count the rows for
-// their own picker.
-export function pickerContentSize(rowCount: number, colorSection?: Pick<ProfilePickerColorSection, 'swatches' | 'caption'>, dividerCount = 0): ProfilePickerContentSize {
-  const list = rowCount * ROW_HEIGHT + dividerCount * DIVIDER_HEIGHT + (colorSection ? colorRowHeight(colorSection.caption) + DIVIDER_HEIGHT : 0)
+// `dividerBefore`) and `headingCount` the headings over them (MenuHeading). getProfilePickerContentSize
+// and getOptionPickerContentSize count the rows for their own picker.
+export function pickerContentSize(rowCount: number, colorSection?: Pick<ProfilePickerColorSection, 'swatches' | 'caption'>, dividerCount = 0, headingCount = 0): ProfilePickerContentSize {
+  const list = rowCount * ROW_HEIGHT + dividerCount * DIVIDER_HEIGHT + headingCount * HEADING_HEIGHT + (colorSection ? colorRowHeight(colorSection.caption) + DIVIDER_HEIGHT : 0)
   const content = colorSection ? Math.max(list, colorPageHeight(colorSection.swatches ?? defaultColors)) : list
   return { width: POPOVER_WIDTH, height: LIST_PADDING * 2 + content }
 }
@@ -279,6 +287,9 @@ interface IconRowProps {
   // The icon's color while the row isn't selected (an OptionPicker option's own `color`). Defaults to
   // `fg`, like the label.
   iconColor?: string
+  // A person's row (an OptionPicker option's `profile`): led by their ProfileChip in place of the icon,
+  // and filled with their own drawn color while selected, as ProfilePicker's rows are.
+  profile?: Profile
   label: string
   // Fills the row with `color` (its icon and label then contrast against it).
   selected: boolean
@@ -296,17 +307,23 @@ interface IconRowProps {
 // A selected row's own background fills entirely with its identity color - matching how a selected
 // row reads elsewhere (see @tastic/hud's SectionedDropdown) rather than a checkmark bolted onto an
 // otherwise-plain row.
-export function IconRow({ icon, iconColor, label, selected, color, fg, disabled = false, trailing, detail, onPress }: IconRowProps) {
-  const textColor = selected ? getContrastColor(color) : fg
+export function IconRow({ icon, iconColor, profile, label, selected, color, fg, disabled = false, trailing, detail, onPress }: IconRowProps) {
+  const profileColor = useProfileDisplayColor(profile?.color ?? color)
+  const fill = profile ? profileColor : color
+  const textColor = selected ? getContrastColor(fill) : fg
   return (
-    <TouchableRipple disabled={disabled} onPress={onPress} style={[pickerMenuStyles.row, selected && { backgroundColor: color }]}>
+    <TouchableRipple disabled={disabled} onPress={onPress} style={[pickerMenuStyles.row, selected && { backgroundColor: fill }]}>
       <View style={[pickerMenuStyles.rowInner, disabled && pickerMenuStyles.rowDisabled]}>
         {/* Unfilled, matching a selected profile row's own ProfileChip treatment - no background
         circle, but still the same fixed-size slot every row's icon/chip sits in (see ProfileChip's
         own doc), so this row's icon stays lined up with every other row regardless of selection. */}
-        <View style={styles.iconSlot}>
-          <Icon source={icon} size={13} color={selected ? textColor : (iconColor ?? textColor)} />
-        </View>
+        {profile ? (
+          <ProfileChip profile={profile} filled={!selected} />
+        ) : (
+          <View style={styles.iconSlot}>
+            <Icon source={icon} size={13} color={selected ? textColor : (iconColor ?? textColor)} />
+          </View>
+        )}
         <Text style={[pickerMenuStyles.rowLabel, { color: textColor }]} numberOfLines={1}>
           {label}
         </Text>
@@ -375,6 +392,19 @@ function ColorRow({ section, fg, dividerColor, onPress }: { section: ProfilePick
 // A line across the list between kinds of rows (see `divider` below), in the seat's own color.
 export function MenuDivider({ color }: { color: string }) {
   return <View style={[styles.divider, { backgroundColor: color }]} />
+}
+
+// A heading over a group of rows naming what they are (Jay, 2026-12-05: the opponent menu "should have
+// a cpu title" over its levels, and seat 1's menu "a title to match" over its players): @tastic/hud's
+// SectionedDropdown menu title, small bold capitals in the monospace, in the menu's muted text (the
+// Color row caption's), with the game's label lettering laid over them. Lined up with the rows' icons.
+export function MenuHeading({ title, fg }: { title: string; fg: string }) {
+  const { label: lettering } = useLettering()
+  return (
+    <Text style={[styles.heading, { color: fg }, lettering]} numberOfLines={1} accessibilityRole='header'>
+      {title}
+    </Text>
+  )
 }
 
 // The color page: a back row to the list, then the swatches. `homeColor` is the selected profile's
@@ -500,6 +530,20 @@ const styles = StyleSheet.create({
     height: 1,
     marginVertical: 4,
     opacity: 0.25
+  },
+  // MenuHeading: hud's menu title (labelMedium, bold, spaced, uppercased), with a fixed line so
+  // pickerContentSize counts it exactly, at the Color row caption's muted strength.
+  heading: {
+    fontFamily: MONO_FONT,
+    fontSize: 12,
+    fontWeight: 'bold',
+    letterSpacing: 1,
+    lineHeight: HEADING_LINE,
+    opacity: 0.6,
+    paddingBottom: HEADING_BOTTOM,
+    paddingHorizontal: ROW_INSET,
+    paddingTop: HEADING_TOP,
+    textTransform: 'uppercase'
   },
   // The selected profile's own color (see ColorPage).
   homeDot: {

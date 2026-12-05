@@ -64,7 +64,10 @@ see its own doc comment for why that component is generic over your own `Profile
   opening one closes the others), `profiles`, `selectedId` (`null` for the guest row), `color` (the
   seat's live color), `dark`, `guestLabel` (the trigger's text while nothing is selected) and
   `onSelect(profile | null)`; `nullLabel` (default `'Player'`) and `nullIcon` (default
-  `'account-off-outline'`) relabel the null row. `caption` (0.29.0+) is a small line over the trigger's
+  `'account-off-outline'`) relabel the null row. `heading` (0.33.0+, default `'Players'`) is a small
+  heading over the player rows (the null row and the profiles), under the Color row's divider: small bold
+  spaced capitals in the monospace and the menu's muted text, as `@tastic/hud`'s SectionedDropdown menu
+  titles, with a game's label lettering; `null` leaves it off. `caption` (0.29.0+) is a small line over the trigger's
   label naming the seat, as `OptionPicker`'s: "Player" over a guest's or a profile's name, read before
   it ("PLAYER, AMY"). Favorites are listed first, with a divider under them, each group alphabetical by name.
   `takenId` disables one other seat's profile in the list; `takenIds`
@@ -86,9 +89,10 @@ see its own doc comment for why that component is generic over your own `Profile
   the button give way in a row too narrow for it: its label is cut off with an ellipsis while the
   chip and chevron keep their size, and it never gets narrower than those. With room it lays out as
   before. `OptionPicker` takes the same `triggerStyle`. Also exports
-  `getProfilePickerContentSize(profiles, hasManageRow?, colorSection?)` - the popover's
+  `getProfilePickerContentSize(profiles, hasManageRow?, colorSection?, hasHeading = true)` - the popover's
   `ProfilePickerContentSize` (`{ width, height }`), for sizing your own placement hook: given the
-  profiles it counts the divider under the favorites too, given a bare count, rows only.
+  profiles it counts the divider under the favorites too, given a bare count, rows only; it counts the
+  heading unless `hasHeading` is false (pass false for a picker with `heading={null}`).
 - **`OptionPicker`**: `ProfilePicker`'s chip button and popover for a seat with no profile, such as
   a CPU seat's difficulty levels, so that seat is the same one control as a player's. The button
   leads with a chip in `color` showing `icon` (a robot, say), then the selected option's label and a
@@ -98,18 +102,25 @@ see its own doc comment for why that component is generic over your own `Profile
   what the pill picks, such as "Difficulty", so a pill showing only "Any" says what it's for; it
   fits inside the pill's height and is read before the label, "DIFFICULTY, ANY") and the same
   `colorSection`, `align`, `alignOverride` and `triggerStyle` as `ProfilePicker`. Each `OptionPickerOption` is `{ value, label, icon?,
-  color?, dividerBefore?, triggerLabel?, options? }`: `color` tints that option's row icon while it isn't the selected row
+  color?, dividerBefore?, heading?, triggerLabel?, profile?, disabled?, options? }`: `color` tints that option's row icon while it isn't the selected row
   (the selected row fills with the picker's `color` as usual), and `dividerBefore` draws a divider
-  above the row to set it and the rows after it apart (ignored on the first option). An option with
+  above the row to set it and the rows after it apart (ignored on the first option). `heading`
+  (0.33.0+) draws a heading above the row (under its divider) naming the kind of choice it starts, the
+  same heading as `ProfilePicker`'s: an opponent menu's "CPU" over the CPU's levels. On any option,
+  the first included, and on a group's page too. An option with
   `options` of its own is a group: a row with a chevron that swaps the menu for a page of them under
   a back row, as the Color row does (a stats screen's Solitaire and Two Player games). The group's own
   `value` is never picked, and its row fills while the option picked is one of its own; the popover
   always opens on the top list. `triggerLabel` is what the pill says while that option is picked,
-  where its row's label alone wouldn't do (a group's "All" row, named by its group). Picking an
+  where its row's label alone wouldn't do (a group's "All" row, named by its group). `profile`
+  (0.33.0+) makes the row a person's: led by their `ProfileChip` in place of an icon and filled with
+  their own color while picked, and the pill shows their chip (their tag, in the picker's `color`) and
+  name once it is (an opponent menu that lists the profiles). `disabled` (0.33.0+) fades a row and
+  keeps it from being picked (another seat's profile, as `ProfilePicker`'s `takenId`). Picking an
   option closes the popover; the Color row behaves as in `ProfilePicker`.
   `getOptionPickerContentSize(options, colorSection?)` is its popover's `{ width, height }`: pass
-  the options themselves to count their dividers and size it for the tallest page (a group's back
-  row and options), or a bare count for rows only.
+  the options themselves to count their dividers and headings and size it for the tallest page (a
+  group's back row and options), or a bare count for rows only.
 - **`QuestionPicker`**: the same chip button and popover for a choice that's really a few small ones (how
   many players, how many CPUs, how hard). Each `PickerQuestion` (`{ id, title, icon, options, value,
   onChange, answer?, disabled? }`) is a row with its answer (`answer`, or the picked option's label) and a
@@ -172,6 +183,9 @@ see its own doc comment for why that component is generic over your own `Profile
   lettering as theirs do, see "A game's own lettering"); `EditProfileRow` a row in the
   Settings sheet's shape (`icon`, `label`, `caption`, `onPress`, `disabled`, `tone` `'on'`, `'off'` or
   `'danger'` for its badge, `checked` for a toggle, which a screen reader then reads as a switch, `testID`).
+  The row keeps its badge and text 12pt in from its pressed area (0.33.0+), and an `EditProfileSection`
+  pulls its rows out by as much, so they stay in line with its heading; a row placed anywhere else
+  takes the same 12pt inside its own width.
 - **`ProfilesScreen`**: the routed-screen shell around `ProfilesManager`: the container `View`,
   theme-derived background/foreground and a back button (see "Routed screens" below). Takes
   `profiles`, `onEdit` and `onBack`, plus optional `fg`, `bg`, `titleVariant` and `maxContentWidth`
@@ -257,9 +271,10 @@ const placement = useMyRotatedAlign(open, width, height) // returns a ProfilePic
 <ProfilePicker idPrefix={idPrefix} host={host} profiles={profiles} /* ... */ alignOverride={placement} />
 ```
 
-`getProfilePickerContentSize(profiles, hasManageRow = false)` returns `{ width, height }`: 220
-wide, and `8 * 2 + (profileCount + 1 + (hasManageRow ? 1 : 0)) * 36` tall (the null/"guest" row, one
-row per profile, and the Manage row when `onManage` is passed), plus 9 for the divider under the
+`getProfilePickerContentSize(profiles, hasManageRow = false, colorSection?, hasHeading = true)` returns
+`{ width, height }`: 220 wide, and `8 * 2 + 24 + (profileCount + 1 + (hasManageRow ? 1 : 0)) * 36` tall
+(the heading, the null/"guest" row, one row per profile, and the Manage row when `onManage` is
+passed; 24 less with `hasHeading` false), plus 9 for the divider under the
 favorites (not counted from a bare `profileCount`), or with a color section (pass the same
 object the picker gets) the taller of its two pages: that list plus the Color row (48 with a
 caption, 36 without) and its 9pt divider, or the color page (a 36pt back row and the swatches, 187
