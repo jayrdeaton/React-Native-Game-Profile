@@ -260,10 +260,11 @@ export function PickerMenu({ id, host, color, dark, label, caption, detail, sizi
     return () => clearTimeout(timer)
   }, [settling, relayoutKey])
   const auto = useAutoAlign(open && !settling, contentSize.width, contentSize.height)
-  // Profile's own shape of a placement, so `width` (and, with hud 0.45.0, `shift`) read the same from either.
-  const placement: ProfilePickerAlignResult = alignOverride ?? auto
+  const placement = alignOverride ?? auto
   const { maxHeight, measured, triggerRef, verticalAlign } = placement
   const align = forcedAlign ?? placement.align
+  // Slid only where the placement chose the alignment it's slid from.
+  const shift = forcedAlign ? undefined : placement.shift
   // Narrowed to fit its room where the placement says so (a seat's menu in a narrow half), else the list's width.
   const menuWidth = placement.width ?? contentSize.width
 
@@ -367,7 +368,7 @@ export function PickerMenu({ id, host, color, dark, label, caption, detail, sizi
       </TouchableRipple>
 
       {/* Gated on `measured`, not just `open` - see InlineColorPicker's identical fix. */}
-      <PopoverBody visible={open && measured} align={align} verticalAlign={verticalAlign} caretColor={menuBg} caretBorderColor={color} caretBorderWidth={MENU_BORDER_WIDTH} triggerSize={chipTrigger ? triggerWidth : TRIGGER_HEIGHT}>
+      <PopoverBody visible={open && measured} align={align} verticalAlign={verticalAlign} shift={shift} caretColor={menuBg} caretBorderColor={color} caretBorderWidth={MENU_BORDER_WIDTH} triggerSize={chipTrigger ? triggerWidth : TRIGGER_HEIGHT}>
         {/* The box (background, border, max height) is a plain View around the scroller, so
         FadingScrollView's edge fade - the same cue as a dialog's scrolling rows - masks only the
         rows, never the menu's own border or background. */}

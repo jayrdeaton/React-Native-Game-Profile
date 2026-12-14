@@ -664,7 +664,7 @@ None of these are bundled:
 - `@rific/feedback-press` >=0.10.0 (`Button`, `IconButton`, `TouchableRipple`)
 - `@rific/focus-chain` >=0.4.0 (`useFocusChain`)
 - `@rific/toaster` >=0.4.0 (`useToast`)
-- `@tastic/hud` >=0.35.0 (`ConfirmDialog`, `PopoverBody`, `useAutoAlign`, `useLettering`)
+- `@tastic/hud` >=0.45.0 (`ConfirmDialog`, `PopoverBody`, `useAutoAlign`, `useLettering`; 0.45.0 for `PopoverBody`'s `shift`, since 0.35.0)
 - `@tastic/core` >=0.1.0 (a peer of `@tastic/hud` itself; never imported here)
 - `expo-modules-core` >=1.0.0, *optional*
 
