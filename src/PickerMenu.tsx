@@ -450,8 +450,10 @@ export function IconRow({ icon, iconColor, profile, label, detail, selected, col
   const fill = profile ? profileColor : color
   const textColor = selected ? getContrastColor(fill) : fg
   return (
-    <TouchableRipple disabled={disabled} onPress={onPress} style={[pickerMenuStyles.row, selected && { backgroundColor: fill }]}>
-      <View style={[pickerMenuStyles.rowInner, disabled && pickerMenuStyles.rowDisabled]}>
+    // A row that's off fades whole, its fill too: a picked row in a section that's off (the shell's LEVEL with no
+    // CPUs) kept a strong fill under faded text, which read as broken rather than off (Jay, 2026-12-14).
+    <TouchableRipple disabled={disabled} onPress={onPress} style={[pickerMenuStyles.row, selected && { backgroundColor: fill }, disabled && pickerMenuStyles.rowDisabled]}>
+      <View style={pickerMenuStyles.rowInner}>
         {/* Unfilled, matching a selected profile row's own ProfileChip treatment - no background
         circle, but still the same fixed-size slot every row's icon/chip sits in (see ProfileChip's
         own doc), so this row's icon stays lined up with every other row regardless of selection. */}

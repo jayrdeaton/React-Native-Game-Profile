@@ -15,7 +15,7 @@ npm run build        # tsup, outputs CJS + ESM + types to dist/
 npm run build:watch  # tsup --watch
 npm run lint         # ESLint
 npm run fix          # ESLint --fix
-npm test             # Jest (330 tests)
+npm test             # Jest (458 tests)
 npm run test:watch   # Jest in watch mode
 npm run typecheck    # TypeScript type check (tsc --noEmit)
 npm run verify       # lint + test + typecheck + build, in that order
@@ -128,7 +128,7 @@ The ranges are `package.json`'s `peerDependencies`; keep this list in step with 
 
 - Framework: Jest (`@infinitetoken/jest-config/react-native`), jsdom environment
 - Mocks in `src/__mocks__/` for `react-native`, `react-native-paper`; the suites that need hud mock `@tastic/hud/chrome` (the specifier the source imports)
-- 330 tests across 16 suites
+- 458 tests across 21 suites (2026-12-14)
 - Coverage (measured 2026-09-15): **100 / 94.44 / 98.41 / 100** (statements/branches/functions/lines),
   against the shared preset's 70% floor on all four metrics - no local `coverageThreshold` override.
   Branch gaps are in `ProfilesManager.tsx` (lines 88, 108-115, 208-235); the one function gap is
@@ -451,3 +451,8 @@ A `section` row with no `icon` of its own took the chip's glyph, so the shell's 
 ## The guest row says Guest (2026-12-13, unreleased: 0.34.0)
 
 Jay, 2026-12-13, "Yes, match them": every game's seat menus alike. `ProfilePicker`'s `nullLabel` defaults to 'Guest' (it was 'Player'), so the no-profile row reads Guest in every game, and @tastic/shell 0.32.0 drops its packs' `guestLabel` and `nullLabel` (CardTastic and AlphaTastic said Guest, DuelTastic and PuckTastic Player). HexFleet passes no `nullLabel` either, so its seat cards read Guest too once it's on 0.34; its chip already said Guest. Tests: `ProfilePicker.test.tsx`' 'defaults to a "Guest" label' and the cases that read the row. The README says it.
+
+## A row that's off fades whole (2026-12-14, unreleased: 0.35.1)
+
+Jay, in CardTastic's Players menu with CPUs at None: LEVEL is off, but its picked row (Medium) kept a strong fill in the seat's color under text faded to 35%, so it read as picked rather than off. `IconRow` faded only what was inside it (`rowInner`) and `SegmentedPicker`'s segments only their label, while the fill sits on the pressable itself. Now `pickerMenuStyles.rowDisabled` (opacity 0.35) goes on the `TouchableRipple`, fill and all: a picked row that's off is a pale bar faded like the rest of its section, and a disabled segment (the PEOPLE row's 3 or 4 on a small screen) fades the same way. LEVEL keeps its place, so the menu doesn't change height when the CPUs change. Every picker with a disabled row (ProfilePicker's taken profiles, OptionPicker's disabled options) fades the same, as none of them is filled while off except a picked one. Tests: `SegmentedPicker.test.tsx`' "fades a disabled section's picked row whole" and "leaves an enabled section's rows at full strength", and the faded choice's opacity on its pressable; two fail on the old code.
+

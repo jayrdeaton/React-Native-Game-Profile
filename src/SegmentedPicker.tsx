@@ -100,8 +100,8 @@ export function SegmentedPicker({ id, host, segments, section, label, sizingLabe
             {row.options.map((option) => {
               const picked = option.value === row.value
               return (
-                <TouchableRipple key={option.value} disabled={option.disabled} onPress={() => row.onChange(option.value)} style={[pickerMenuStyles.row, styles.segment, picked && { backgroundColor: color }]} accessibilityRole='radio' accessibilityLabel={option.accessibilityLabel ?? option.label} accessibilityState={{ selected: picked, checked: picked, disabled: !!option.disabled }} aria-checked={picked}>
-                  <Text style={[styles.segmentLabel, { color: picked ? getContrastColor(color) : fg }, option.disabled && pickerMenuStyles.rowDisabled]} numberOfLines={1}>
+                <TouchableRipple key={option.value} disabled={option.disabled} onPress={() => row.onChange(option.value)} style={[pickerMenuStyles.row, styles.segment, picked && { backgroundColor: color }, option.disabled && pickerMenuStyles.rowDisabled]} accessibilityRole='radio' accessibilityLabel={option.accessibilityLabel ?? option.label} accessibilityState={{ selected: picked, checked: picked, disabled: !!option.disabled }} aria-checked={picked}>
+                  <Text style={[styles.segmentLabel, { color: picked ? getContrastColor(color) : fg }]} numberOfLines={1}>
                     {option.label}
                   </Text>
                 </TouchableRipple>

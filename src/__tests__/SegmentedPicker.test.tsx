@@ -112,6 +112,19 @@ it('keeps a disabled section in place, its rows off', async () => {
   expect(row('Medium')?.disabled).toBe(true)
 })
 
+// Jay, 2026-12-14: the shell's LEVEL with no CPUs kept the picked level's strong fill under faded text.
+it("fades a disabled section's picked row whole, its fill with its text", async () => {
+  await act(async () => show({ section: SECTION({ disabled: true }) }))
+  expect(StyleSheet.flatten(row('Easy')?.style)).toMatchObject({ backgroundColor: '#123456', opacity: 0.35 })
+  expect(StyleSheet.flatten(row('Medium')?.style)).toMatchObject({ opacity: 0.35 })
+})
+
+it("leaves an enabled section's rows at full strength", async () => {
+  await act(async () => show())
+  expect(StyleSheet.flatten(row('Easy')?.style)).toMatchObject({ backgroundColor: '#123456' })
+  expect(StyleSheet.flatten(row('Easy')?.style)?.opacity).toBeUndefined()
+})
+
 it('leaves out the segments when there are none', async () => {
   await act(async () => render(<SegmentedPicker id={ID} host={makeHost(ID)} section={SECTION()} label='Easy' color='#123456' dark icon='robot' />))
   expect(texts()).not.toContain('CPUs')
@@ -147,6 +160,9 @@ it('draws each row under its heading, and a count that cannot be picked faded an
   expect(drawn.indexOf('3 or 4 players need a bigger screen')).toBeLessThan(drawn.indexOf('CPUs'))
   expect(pressable('3 people')?.disabled).toBe(true)
   expect(pressable('3 people')?.accessibilityState).toMatchObject({ disabled: true })
+  // Faded whole, as a picked one would be with its fill
+  expect(StyleSheet.flatten(pressable('3 people')?.style)).toMatchObject({ opacity: 0.35 })
+  expect(StyleSheet.flatten(pressable('1')?.style)?.opacity).toBeUndefined()
 })
 
 // Jay, 2026-12-12: the shell's PEOPLE row keeps the menu open while the page lays out again around the button.
