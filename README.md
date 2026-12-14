@@ -63,19 +63,26 @@ see its own doc comment for why that component is generic over your own `Profile
   sharing a host its own), `host` (a `@tastic/hud` popover host, shared by sibling pickers so
   opening one closes the others), `profiles`, `selectedId` (`null` for the guest row), `color` (the
   seat's live color), `dark`, `guestLabel` (the trigger's text while nothing is selected) and
-  `onSelect(profile | null)`; `nullLabel` (default `'Player'`) and `nullIcon` (default
+  `onSelect(profile | null)`; `nullLabel` (default `'Guest'` since 0.34.0, `'Player'` before) and `nullIcon` (default
   `'account-off-outline'`) relabel the null row. `heading` (0.33.0+, default `'Players'`) is a small
   heading over the player rows (the null row and the profiles), under the Color row's divider: small bold
   spaced capitals in the monospace and the menu's muted text, as `@tastic/hud`'s SectionedDropdown menu
   titles, with a game's label lettering; `null` leaves it off. `caption` (0.29.0+) is a small line over the trigger's
   label naming the seat, as `OptionPicker`'s: "Player" over a guest's or a profile's name, read before
   it ("PLAYER, AMY"). Favorites are listed first, with a divider under them, each group alphabetical by name.
+  `onRemove` (0.34.0+) adds a Remove row, the menu's last, under Manage behind its own divider, in the
+  theme's `danger` red (on the dark menu's black a brighter shade of it, which reads at 4.5:1): for a host whose seats can leave (the shell's setup pages, where it took the
+  place of an x on each seat). A press closes the menu, then calls `onRemove`, which does the rest (a
+  confirm included). `removeLabel` (default `'Remove'`) is what a screen reader says ("Remove Player 2");
+  the row itself reads Remove. Leave `onRemove` off where the seat can't leave. With a Remove row, Manage and
+  Remove are the list's last rows rather than pinned below it, so a menu with less room than it needs scrolls as one
+  list with Remove at its end; with room, it looks the same either way.
   `takenId` disables one other seat's profile in the list; `takenIds`
   (an array) disables several, for a lobby with more than two seats, and never disables the
   picker's own selection, so you can pass every seated id. Placement props (both optional, see "Fake-rotated frames" below):
   `align` (force a horizontal side) and `alignOverride` (substitute the whole placement result). `colorSection` (a
   `ProfilePickerColorSection`: `{ value, onChange, previewValue?, swatches?, label?, caption?,
-  takenValue?, takenValues?, allowSwapTaken? }`) puts a Color row at the top of the popover that opens a page of
+  takenValue?, takenValues?, allowSwapTaken?, disabled? }`) puts a Color row at the top of the popover that opens a page of
   swatches (with a back row), and turns the trigger into one button that leads with a chip in
   `color` with the selected profile's tag; `triggerStyle` styles that button. `swatches` defaults to
   `@rific/auto-paper`'s `defaultColors` and `label` (the row's label and the page's heading) to
@@ -89,10 +96,12 @@ see its own doc comment for why that component is generic over your own `Profile
   the button give way in a row too narrow for it: its label is cut off with an ellipsis while the
   chip and chevron keep their size, and it never gets narrower than those. With room it lays out as
   before. `OptionPicker` takes the same `triggerStyle`. Also exports
-  `getProfilePickerContentSize(profiles, hasManageRow?, colorSection?, hasHeading = true)` - the popover's
+  `getProfilePickerContentSize(profiles, hasManageRow?, colorSection?, hasHeading = true, hasRemoveRow?, width?)` - the popover's
   `ProfilePickerContentSize` (`{ width, height }`), for sizing your own placement hook: given the
   profiles it counts the divider under the favorites too, given a bare count, rows only; it counts the
-  heading unless `hasHeading` is false (pass false for a picker with `heading={null}`).
+  heading unless `hasHeading` is false (pass false for a picker with `heading={null}`); given a `width`
+  (0.34.0+) it's the popover drawn that wide (see `alignOverride`'s `width` below). And
+  `PICKER_MENU_MIN_WIDTH` (0.34.0+, 180), the narrowest a menu is drawn, for a placement that narrows it.
 - **`OptionPicker`**: `ProfilePicker`'s chip button and popover for a seat with no profile, such as
   a CPU seat's difficulty levels, so that seat is the same one control as a player's. The button
   leads with a chip in `color` showing `icon` (a robot, say), then the selected option's label and a
@@ -118,18 +127,37 @@ see its own doc comment for why that component is generic over your own `Profile
   name once it is (an opponent menu that lists the profiles). `disabled` (0.33.0+) fades a row and
   keeps it from being picked (another seat's profile, as `ProfilePicker`'s `takenId`). Picking an
   option closes the popover; the Color row behaves as in `ProfilePicker`.
-  `getOptionPickerContentSize(options, colorSection?)` is its popover's `{ width, height }`: pass
+  `getOptionPickerContentSize(options, colorSection?, width?)` is its popover's `{ width, height }`: pass
   the options themselves to count their dividers and headings and size it for the tallest page (a
-  group's back row and options), or a bare count for rows only.
-- **`QuestionPicker`**: the same chip button and popover for a choice that's really a few small ones (how
-  many players, how many CPUs, how hard). Each `PickerQuestion` (`{ id, title, icon, options, value,
-  onChange, answer?, disabled? }`) is a row with its answer (`answer`, or the picked option's label) and a
-  chevron, opening a page of its options under a back row; `disabled` fades a question there's nothing to
-  ask of, and an option's own `disabled` one that doesn't go with the other answers. A pick goes back to
-  the rows and leaves the popover open; a press away closes it. It takes `id`, `host`, `questions`, `label`
-  (what the pill says the answers come to), `caption`, `color`, `dark`, `icon`, and `align`,
-  `alignOverride` and `triggerStyle` as `OptionPicker` (it has no `colorSection`).
-  `getQuestionPickerContentSize(questions)` is its popover's size.
+  group's back row and options), or a bare count for rows only; a `width` (0.34.0+) sizes it drawn that wide.
+- **`SegmentedPicker`** (0.34.0+, in place of `QuestionPicker`): the same chip button and popover for a
+  few small choices made together, on one page with no drill-down (the shell's Players button: how many
+  people, how many CPUs and how hard). `segments` (an array of `PickerSegments`: `{ heading, options, value,
+  onChange, note? }`, each option `{ value, label, accessibilityLabel?, disabled? }`) is a heading over one row of
+  plain choices for each, with no outline or lines between them, only the picked one filled in `color` as a
+  picked row is; a `disabled` choice is faded and can't be picked, and `note` is a small line under its row
+  (why some are off); `section` (a `PickerSection`: `{ heading, options, value, onChange, disabled? }`) is a list of
+  `OptionPickerOption` rows under its own heading, with no line between the two (the headings part them), each with its
+  `detail` at the row's end ("Easy" and "Garter"), and its own `icon` or none (never the chip's: a level with no
+  icon is a bare row, its label under the heading); `disabled` fades the heading and rows and keeps them from
+  being picked, in their place. Either can be left out. A pick leaves the popover open, even one that moves the
+  button (`relayoutKey`: a value that changes with such a pick, after which the popover moves with the button
+  and is placed again where it lands, 300ms on, `RELAYOUT_SETTLE_MS`); a press away closes it. It takes `id`, `host`, `label` (what the pill says it all comes to), `sizingLabels` (every
+  `{ label }` a pick can bring: the pill is laid out as wide as the widest, so it keeps one width and the
+  popover drawn from it doesn't slide under the finger; the lines are unseen and hidden from screen
+  readers), `caption`, `color`, `dark`, `icon` (drawn in the text color, white on dark and ink on light, in a
+  ring of `color`, an outlined chip, since the pill is no one's own: only the ring carries color, as a dial's
+  does), `align`, `alignOverride` and `triggerStyle` as `OptionPicker`. `chipSize` and `iconSize` draw the chip
+  at another size than the pill's 32pt and its glyph at another than 60% of it (the shell's Players button at
+  `@tastic/hud`'s dial size beside the dials), the pill growing to hold it, and `chipGap` sets the chip that far
+  from the label and caption in place of 8 (the shell's, to sit its ring as far from PLAYERS as hud's dial rows sit
+  a dial from its label). `ring` is drawn over
+  the chip in place of its plain ring, centered on it and taking no room, so the pill keeps its width (the
+  shell's seat ring), and `accessibilityDetail` is said after the label but not shown (the shell's CPU
+  level, which its chip shows as the glyph). Its popover is 240 wide. `getSegmentedPickerContentSize(segments?, section?)` is its `{ width, height }`, `segments` the rows
+  (only each one's `note` is read).
+- **`OptionPickerOption.detail`** (0.34.0+): a smaller, fainter line at the row's end, in `OptionPicker` and
+  `SegmentedPicker` alike.
 - **`ProfilesManager`**: the roster: a chip and name per profile, the favorites first and everyone else
   under a hairline, each alphabetical, with New Profile last. Tapping a row calls `onEdit(profileId)` with its id, and New Profile calls it with
   `NEW_PROFILE_ID` (`'new'`): wire it to a push of your edit route (see "Routed screens" below), the
@@ -254,7 +282,7 @@ flipping the list upward off-screen, or running it past the frame's bottom. Two 
 | Prop | Type | Default | Effect |
 | --- | --- | --- | --- |
 | `align` | `'left' \| 'right' \| 'center'` | - | Forces the horizontal side; always beats the placement's own `align`. |
-| `alignOverride` | `ProfilePickerAlignResult` (`{ align, verticalAlign, maxHeight, measured, triggerRef }`, the same shape as `useAutoAlign`'s return / `@tastic/hud`'s `AlignResult`) | - | Replaces the automatic placement wholesale: its `align`/`verticalAlign`/`maxHeight`/`measured` drive the popover, and its `triggerRef` is the ref attached to the measured trigger. |
+| `alignOverride` | `ProfilePickerAlignResult` (`{ align, verticalAlign, maxHeight, measured, triggerRef, shift?, width? }`, the same shape as `useAutoAlign`'s return / `@tastic/hud`'s `AlignResult`) | - | Replaces the automatic placement wholesale: its `align`/`verticalAlign`/`maxHeight`/`measured` drive the popover, `shift` (0.35.0+, hud 0.45.0's) slides it sideways to stay in its room, `width` (0.34.0+, hud 0.45.0's, where a placement asked with a `minWidth` narrowed it) draws it that wide in place of 220, and its `triggerRef` is the ref attached to the measured trigger. Drawn narrower, the color page's swatches keep their 28pt and drop a column (5 to a row at 220 and down to 208, 4 from 207 to the 180 floor), and the Color row's caption may take a second line (the row 64 tall in place of 48). |
 
 With neither set the picker places itself with `useAutoAlign`. The `rotation` prop (forwarded to
 `useAutoAlign`) was removed after 0.18.0, along with `useAutoAlign`'s own `rotation` argument in
@@ -271,14 +299,16 @@ const placement = useMyRotatedAlign(open, width, height) // returns a ProfilePic
 <ProfilePicker idPrefix={idPrefix} host={host} profiles={profiles} /* ... */ alignOverride={placement} />
 ```
 
-`getProfilePickerContentSize(profiles, hasManageRow = false, colorSection?, hasHeading = true)` returns
-`{ width, height }`: 220 wide, and `8 * 2 + 24 + (profileCount + 1 + (hasManageRow ? 1 : 0)) * 36` tall
-(the heading, the null/"guest" row, one row per profile, and the Manage row when `onManage` is
-passed; 24 less with `hasHeading` false), plus 9 for the divider under the
-favorites (not counted from a bare `profileCount`), or with a color section (pass the same
+`getProfilePickerContentSize(profiles, hasManageRow = false, colorSection?, hasHeading = true, hasRemoveRow = false, width = 220)` returns
+`{ width, height }`: 220 wide (or `width`), and `8 * 2 + 24 + (profileCount + 1 + (hasManageRow ? 1 : 0) + (hasRemoveRow ? 1 : 0)) * 36` tall
+(the heading, the null/"guest" row, one row per profile, the Manage row when `onManage` is
+passed and the Remove row when `onRemove` is; 24 less with `hasHeading` false), plus 9 for the divider under the
+favorites and 9 for the one between Manage and Remove (not counted from a bare `profileCount`), or with a color section (pass the same
 object the picker gets) the taller of its two pages: that list plus the Color row (48 with a
-caption, 36 without) and its 9pt divider, or the color page (a 36pt back row and the swatches, 187
-for 20 colors), plus the padding.
+caption, 36 without; 64 with a caption in a menu narrower than 220, where it may wrap) and its 9pt
+divider, or the color page (a 36pt back row and the swatches, 187 for 20 colors at 220, 220 for them
+at 180, in four columns), plus the padding. hud 0.45.0's `PlayerSetupPanel` sizes its seat menu at
+the width its placement narrowed it to, through `heightAt`.
 
 
 ### Routed screens: `ProfilesScreen` and `EditProfileScreen`

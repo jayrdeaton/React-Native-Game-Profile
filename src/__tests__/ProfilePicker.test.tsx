@@ -4,13 +4,14 @@ import type { PopoverHost } from '@tastic/hud/chrome'
 import { PopoverBody, useAutoAlign } from '@tastic/hud/chrome'
 import { act, render } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { View } from 'react-native'
+import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native'
 import { Icon, Text } from 'react-native-paper'
 
 import { IdentityChip } from '../IdentityChip'
 import { ProfileChip } from '../ProfileChip'
 import { ProfileColorProvider, type ProfileSwatchPlace, type ProfileSwatchRenderer } from '../ProfileColorContext'
 import { getProfilePickerContentSize, ProfilePicker, ProfilePickerAlignResult, ProfilePickerColorSection } from '../ProfilePicker'
+import { readableOn } from '../readableColor'
 import { Profile } from '../types'
 
 // These three cross-package peers are the real thing everywhere else in this fleet (never
@@ -25,6 +26,7 @@ import { Profile } from '../types'
 // component, not forwardRef) never populates, so `measured` would never flip true and the whole
 // dropdown would stay unrenderable under test.
 jest.mock('@rific/auto-paper', () => ({
+  useAutoPaperTheme: jest.fn(() => ({ dark: false, colors: { danger: '#B00020' } })),
   getContrastColor: jest.fn((color: string) => `contrast(${color})`),
   // 20 colors, like the real palette, so the color section's grid is the real 5 x 4.
   defaultColors: Array.from({ length: 20 }, (_, i) => ({ label: `Color ${i}`, value: `#0000${i.toString(16).padStart(2, '0')}` })),
@@ -109,6 +111,8 @@ interface Overrides {
   heading?: string | null
   onSelect?: (profile: Profile | null) => void
   onManage?: () => void
+  onRemove?: () => void
+  removeLabel?: string
   colorSection?: ProfilePickerColorSection
   triggerStyle?: object
 }
@@ -117,7 +121,7 @@ function renderPicker(overrides: Overrides = {}) {
   const host = overrides.host ?? makeHost(null)
   const onSelect = overrides.onSelect ?? jest.fn()
   const utils = render(
-    <ProfilePicker idPrefix={ID_PREFIX} host={host} profiles={overrides.profiles ?? PROFILES} selectedId={overrides.selectedId ?? null} takenId={overrides.takenId} takenIds={overrides.takenIds} color={overrides.color ?? '#123456'} dark={overrides.dark ?? false} align={overrides.align} alignOverride={overrides.alignOverride} guestLabel={overrides.guestLabel ?? 'guest'} caption={overrides.caption} nullLabel={overrides.nullLabel} nullIcon={overrides.nullIcon} {...('heading' in overrides && { heading: overrides.heading })} onSelect={onSelect} onManage={overrides.onManage} colorSection={overrides.colorSection} triggerStyle={overrides.triggerStyle} />,
+    <ProfilePicker idPrefix={ID_PREFIX} host={host} profiles={overrides.profiles ?? PROFILES} selectedId={overrides.selectedId ?? null} takenId={overrides.takenId} takenIds={overrides.takenIds} color={overrides.color ?? '#123456'} dark={overrides.dark ?? false} align={overrides.align} alignOverride={overrides.alignOverride} guestLabel={overrides.guestLabel ?? 'guest'} caption={overrides.caption} nullLabel={overrides.nullLabel} nullIcon={overrides.nullIcon} {...('heading' in overrides && { heading: overrides.heading })} onSelect={onSelect} onManage={overrides.onManage} onRemove={overrides.onRemove} removeLabel={overrides.removeLabel} colorSection={overrides.colorSection} triggerStyle={overrides.triggerStyle} />,
     overrides.preview || overrides.renderSwatch
       ? {
           wrapper: ({ children }) => (
@@ -209,8 +213,8 @@ describe('ProfilePicker', () => {
     it('heads the player rows with Players by default, under the Color row, as a header', () => {
       renderPicker({ host: makeHost(TRIGGER_ID), colorSection: { value: '#123456', onChange: jest.fn() } })
       expect(heading('Players')).toMatchObject({ accessibilityRole: 'header' })
-      const order = mockText.mock.calls.map(textChildrenOf).filter((child) => ['Color', 'Players', 'Player', 'Amy'].includes(child as string))
-      expect(order).toEqual(['Color', 'Players', 'Player', 'Amy'])
+      const order = mockText.mock.calls.map(textChildrenOf).filter((child) => ['Color', 'Players', 'Guest', 'Amy'].includes(child as string))
+      expect(order).toEqual(['Color', 'Players', 'Guest', 'Amy'])
     })
 
     it("is hud's menu title: small bold spaced capitals in the monospace, in the menu's muted text", () => {
@@ -239,9 +243,9 @@ describe('ProfilePicker', () => {
       expect(host.close).toHaveBeenCalledTimes(1)
     })
 
-    it('defaults to a "Player" label and account-off-outline icon', () => {
+    it('defaults to a "Guest" label and account-off-outline icon, the same in every game (Jay, 2026-12-13)', () => {
       renderPicker({ host: makeHost(TRIGGER_ID) })
-      expect(findText('Player')).toBeDefined()
+      expect(findText('Guest')).toBeDefined()
       expect(findIcon('account-off-outline')).toBeDefined()
     })
 
@@ -392,7 +396,7 @@ describe('ProfilePicker', () => {
       expect(mockTouchableRipple.mock.calls).toHaveLength(5) // trigger + null + 3 profiles, no manage
     })
 
-    it('is pinned below the scrolling rows, not one of them', () => {
+    it('is pinned below the scrolling rows, not one of them, in a menu with no Remove row', () => {
       renderPicker({ host: makeHost(TRIGGER_ID), onManage: jest.fn() })
       // Any element tree that renders the Manage label.
       const rendersManage = (node: unknown): boolean => {
@@ -423,6 +427,71 @@ describe('ProfilePicker', () => {
 
       pressOf(mockTouchableRipple.mock.calls[5])?.()
       expect(order).toEqual(['close', 'manage'])
+    })
+  })
+
+  // Jay, 2026-12-12, "Yes, move it": the shell's seats lost their x for this row.
+  describe('remove row', () => {
+    const removeRipple = () => mockTouchableRipple.mock.calls.map(([props]) => props as { accessibilityLabel?: string; onPress?: () => void }).find((props) => props.accessibilityLabel === 'Remove Player 2')
+
+    it('is omitted when onRemove is not passed', () => {
+      renderPicker({ host: makeHost(TRIGGER_ID), onManage: jest.fn() })
+      expect(findText('Remove')).toBeUndefined()
+      expect(findIcon('account-remove-outline')).toBeUndefined()
+    })
+
+    it("comes last, under Manage and a divider of its own, in the theme's danger color, named for a screen reader", () => {
+      renderPicker({ host: makeHost(TRIGGER_ID), onManage: jest.fn(), onRemove: jest.fn(), removeLabel: 'Remove Player 2', color: '#123456' })
+      const labels = mockText.mock.calls.map(textChildrenOf)
+      expect(labels.indexOf('Remove')).toBeGreaterThan(labels.indexOf('Manage'))
+      expect(styleOf(mockText.mock.calls.find((call) => textChildrenOf(call) === 'Remove'))).toEqual(expect.arrayContaining([{ color: '#B00020' }]))
+      expect(findIcon('account-remove-outline')?.color).toBe('#B00020')
+      expect(removeRipple()).toBeDefined()
+      // The footer's divider over Manage, and Remove's own
+      expect(dividers().length).toBe(2)
+    })
+
+    // Jay, 2026-12-12: "The whole thing should scroll, with the remove at the end".
+    it('scrolls with the rows, Manage too, so a menu cut short is one list with Remove at its end', () => {
+      renderPicker({ host: makeHost(TRIGGER_ID), onManage: jest.fn(), onRemove: jest.fn(), removeLabel: 'Remove Player 2' })
+      const texts = (node: unknown): string[] => {
+        if (Array.isArray(node)) return node.flatMap(texts)
+        if (!node || typeof node !== 'object' || !('props' in node)) return []
+        const { type, props } = node as { type: unknown; props: { children?: unknown } }
+        return [...(type === Text && typeof props.children === 'string' ? [props.children] : []), ...texts(props.children)]
+      }
+      const scroller = (FadingScrollView as unknown as jest.Mock).mock.calls.at(-1)[0] as { children?: unknown; contentContainerStyle?: unknown }
+      const inScroll = texts(scroller.children)
+      expect(inScroll.slice(-2)).toEqual(['Manage', 'Remove'])
+      // Nothing pinned below it, so the scroll keeps its bottom padding
+      expect(StyleSheet.flatten(scroller.contentContainerStyle as StyleProp<ViewStyle>)).not.toEqual(expect.objectContaining({ paddingBottom: 0 }))
+      expect(mockText.mock.calls.map(textChildrenOf).filter((label) => label === 'Remove')).toHaveLength(1)
+    })
+
+    it("brightens the danger red on the dark menu's black, where it wouldn't read, to a shade that does", () => {
+      renderPicker({ host: makeHost(TRIGGER_ID), onRemove: jest.fn(), removeLabel: 'Remove Player 2', dark: true })
+      const drawn = (findText('Remove')?.style as { color?: string }[]).find((part) => part?.color)!.color!
+      expect(drawn).not.toBe('#B00020')
+      expect(drawn).toBe(readableOn('#B00020', '#000000'))
+      expect(findIcon('account-remove-outline')?.color).toBe(drawn)
+    })
+
+    it('closes the popover, then calls onRemove, in that order', () => {
+      const onRemove = jest.fn()
+      const { host } = renderPicker({ host: makeHost(TRIGGER_ID), onRemove, removeLabel: 'Remove Player 2' })
+      const order: string[] = []
+      host.close.mockImplementation(() => order.push('close'))
+      onRemove.mockImplementation(() => order.push('remove'))
+      removeRipple()!.onPress!()
+      expect(order).toEqual(['close', 'remove'])
+    })
+
+    it('sizes the popover for the row, and its divider under Manage', () => {
+      const base = getProfilePickerContentSize(PROFILES.length, true).height
+      expect(getProfilePickerContentSize(PROFILES.length, true, undefined, true, true).height).toBe(base + 36 + 9)
+      expect(getProfilePickerContentSize(PROFILES.length, false, undefined, true, true).height).toBe(getProfilePickerContentSize(PROFILES.length).height + 36)
+      renderPicker({ host: makeHost(null), onManage: jest.fn(), onRemove: jest.fn() })
+      expect(mockUseAutoAlign.mock.calls[0][2]).toBe(base + 36 + 9)
     })
   })
 
@@ -711,7 +780,7 @@ describe('ProfilePicker', () => {
       const texts = mockText.mock.calls.map(textChildrenOf)
       expect(texts.indexOf('Card Color')).toBeGreaterThan(0)
       expect(texts.indexOf('Solitaire only')).toBe(texts.indexOf('Card Color') + 1)
-      expect(texts.indexOf('Card Color')).toBeLessThan(texts.indexOf('Player'))
+      expect(texts.indexOf('Card Color')).toBeLessThan(texts.indexOf('Guest'))
       expect(colorRow()?.accessibilityLabel).toBe('Card Color, Solitaire only')
       expect(findIcon('chevron-right')).toBeDefined()
       expect(swatchCalls()).toHaveLength(0)
@@ -735,12 +804,58 @@ describe('ProfilePicker', () => {
       openColorPage()
       const texts = mockText.mock.calls.map(textChildrenOf)
       expect(texts).toContain('Color')
-      expect(texts).not.toContain('Player')
+      expect(texts).not.toContain('Guest')
       expect(texts).not.toContain('Amy')
       expect(texts).not.toContain('Manage')
       expect(backRow()).toBeDefined()
       expect(findIcon('chevron-left')).toBeDefined()
       expect(swatchCalls()).toHaveLength(20)
+    })
+
+    // A seat's menu in one of two side by side halves of a narrow window, narrowed by its placement (hud's AlignResult
+    // `width`) to fit its half (Jay, 2026-12-12: "Yes, narrow them"): its swatches keep their size and a column goes.
+    describe('narrowed by its placement', () => {
+      const flatStyle = (style: unknown): Record<string, unknown> => Object.assign({}, ...[style].flat(Infinity).filter(Boolean))
+      const gridStyle = () => mockView.mock.calls.map((call) => flatStyle((call[0] as { style?: unknown }).style)).find((style) => style.flexWrap === 'wrap')!
+      const narrowed: ProfilePickerAlignResult = { align: 'left', verticalAlign: 'below', maxHeight: 400, measured: true, triggerRef: { current: null }, width: 180 }
+
+      it('draws the menu at the narrower width, its color page 4 swatches across', () => {
+        renderPicker({ host: makeHost(TRIGGER_ID), colorSection: section(), alignOverride: narrowed })
+        const box = mockView.mock.calls.map((call) => flatStyle((call[0] as { style?: unknown }).style)).find((style) => style.maxHeight === 400)!
+        expect(box.width).toBe(180)
+        openColorPage()
+        // The rows' content width in 180 is 136: 4 swatches of 28 and 3 gaps of 8, the same 28pt swatches
+        expect(gridStyle()).toMatchObject({ columnGap: 8, rowGap: 8, width: 136 })
+        expect(swatchCalls()).toHaveLength(20)
+      })
+
+      it('keeps 5 across, 9 apart, in the full menu', () => {
+        renderPicker({ host: makeHost(TRIGGER_ID), colorSection: section(), alignOverride: { ...narrowed, width: undefined } })
+        openColorPage()
+        expect(gridStyle()).toMatchObject({ columnGap: 9, rowGap: 9, width: 176 })
+      })
+
+      it("lets the Color row's caption take a second line rather than cut it short, and counts it", () => {
+        renderPicker({ host: makeHost(TRIGGER_ID), colorSection: section({ caption: 'DuelTastic only' }), alignOverride: narrowed })
+        expect(flatStyle(colorRow()?.style)).toMatchObject({ height: 64 })
+        const caption = mockText.mock.calls.find((call) => textChildrenOf(call) === 'DuelTastic only')!
+        expect(caption[0]).toMatchObject({ numberOfLines: 2 })
+        // The list with two profiles and Manage, its captioned Color row 48 + 16
+        expect(getProfilePickerContentSize(2, true, section({ caption: 'DuelTastic only' }), true, false, 180).height).toBe(16 + 64 + 9 + 24 + 4 * 36)
+      })
+
+      it('keeps the caption on one line, the row 48 tall, in the full menu', () => {
+        renderPicker({ host: makeHost(TRIGGER_ID), colorSection: section({ caption: 'DuelTastic only' }), alignOverride: { ...narrowed, width: undefined } })
+        expect(flatStyle(colorRow()?.style)).toMatchObject({ height: 48 })
+        expect(mockText.mock.calls.find((call) => textChildrenOf(call) === 'DuelTastic only')![0]).toMatchObject({ numberOfLines: 1 })
+      })
+
+      it('sizes the narrower menu taller where its color page has a row more', () => {
+        // Two profiles and Manage: the list is 16 + 36 (Color) + 9 + 24 + 4 * 36 = 229, the color page 16 + 36 + 4 +
+        // 4 * 28 + 3 * 9 + 8 = 203 in 220, and 16 + 36 + 4 + 5 * 28 + 4 * 8 + 8 = 236 with 4 across in 180
+        expect(getProfilePickerContentSize(2, true, section())).toEqual({ height: 229, width: 220 })
+        expect(getProfilePickerContentSize(2, true, section(), true, false, 180)).toEqual({ height: 236, width: 180 })
+      })
     })
 
     it('goes back to the list from the back row', () => {
@@ -749,7 +864,7 @@ describe('ProfilePicker', () => {
       const back = backRow()!
       jest.clearAllMocks()
       act(() => back.onPress!())
-      expect(mockText.mock.calls.map(textChildrenOf)).toContain('Player')
+      expect(mockText.mock.calls.map(textChildrenOf)).toContain('Guest')
       expect(swatchCalls()).toHaveLength(0)
     })
 
@@ -760,7 +875,7 @@ describe('ProfilePicker', () => {
       jest.clearAllMocks()
       act(() => trigger.onPress())
       expect(host.toggle).toHaveBeenCalledWith(TRIGGER_ID)
-      expect(mockText.mock.calls.map(textChildrenOf)).toContain('Player')
+      expect(mockText.mock.calls.map(textChildrenOf)).toContain('Guest')
       expect(swatchCalls()).toHaveLength(0)
     })
 

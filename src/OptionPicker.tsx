@@ -17,6 +17,8 @@ export interface OptionPickerOption<T extends string> {
   // different kind of choice (a person after a CPU's levels). Ignored on the first option, which the
   // Color row's own divider, or nothing, already sits above.
   dividerBefore?: boolean
+  // A fainter line at the row's end (SegmentedPicker's section: a CPU level's own name in the game).
+  detail?: string
   // A heading above this row (under its divider), naming the kind of choice it starts: the opponent
   // menu's CPU over the CPU's levels (Jay, 2026-12-05: "should have a cpu title"). The same heading as
   // ProfilePicker's over its players. On any option, the first included.
@@ -64,13 +66,14 @@ function findOption<T extends string>(options: readonly OptionPickerOption<T>[],
 // getProfilePickerContentSize, for a host that places this picker itself through `alignOverride` (a
 // @tastic/split-screen zone's useZoneClampedAlign, for one). Given the options themselves it counts
 // their dividers too, and a group's page (its back row and its options) where that's taller; given a
-// count, rows only. Headings (an option's `heading`) are counted the same way.
-export function getOptionPickerContentSize(options: number | readonly OptionPickerOption<string>[], colorSection?: Pick<ProfilePickerColorSection, 'swatches' | 'caption'>): ProfilePickerContentSize {
-  if (typeof options === 'number') return pickerContentSize(options, colorSection)
-  const list = pickerContentSize(options.length, colorSection, dividerCount(options), headingCount(options))
+// count, rows only. Headings (an option's `heading`) are counted the same way. `width` (0.34.0+) is a menu
+// narrowed to its room, as getProfilePickerContentSize's.
+export function getOptionPickerContentSize(options: number | readonly OptionPickerOption<string>[], colorSection?: Pick<ProfilePickerColorSection, 'swatches' | 'caption'>, width?: number): ProfilePickerContentSize {
+  if (typeof options === 'number') return pickerContentSize(options, colorSection, 0, 0, width)
+  const list = pickerContentSize(options.length, colorSection, dividerCount(options), headingCount(options), width)
   return options.reduce((size, option) => {
     if (!option.options) return size
-    const page = pickerContentSize(option.options.length + 1, undefined, dividerCount(option.options), headingCount(option.options))
+    const page = pickerContentSize(option.options.length + 1, undefined, dividerCount(option.options), headingCount(option.options), width)
     return page.height > size.height ? page : size
   }, list)
 }

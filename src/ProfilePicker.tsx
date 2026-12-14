@@ -1,4 +1,4 @@
-import { getContrastColor } from '@rific/auto-paper'
+import { getContrastColor, useAutoPaperTheme } from '@rific/auto-paper'
 import { TouchableRipple } from '@rific/feedback-press'
 import type { PopoverHost } from '@tastic/hud/chrome'
 import { Fragment, useMemo } from 'react'
@@ -9,11 +9,13 @@ import { groupProfiles, hasFavoritesDivider } from './favorites'
 import { IconRow, MenuDivider, MenuHeading, pickerContentSize, PickerMenu, pickerMenuStyles, type ProfilePickerAlignResult, type ProfilePickerColorSection, type ProfilePickerContentSize } from './PickerMenu'
 import { ProfileChip } from './ProfileChip'
 import { useProfileColorPreview } from './ProfileColorContext'
+import { readableOn } from './readableColor'
 import { Profile } from './types'
 
 export type { ProfilePickerAlignResult, ProfilePickerColorSection, ProfilePickerContentSize } from './PickerMenu'
 
-// The popover's content footprint for a given roster size: always POPOVER_WIDTH wide, tall enough
+// The popover's content footprint for a given roster size: 220 wide (or `width`, 0.34.0+, for a menu a
+// placement narrows to its room, whose color page then has fewer swatches across and so more rows), tall enough
 // for the null/"guest" row + one row per profile + (when `hasManageRow`, i.e. when the picker is
 // given an `onManage`) the trailing Manage row, plus the list's own padding. With a
 // `colorSection` (the same object handed to the picker works), it's the taller of the popover's
@@ -27,11 +29,12 @@ export type { ProfilePickerAlignResult, ProfilePickerColorSection, ProfilePicker
 // instead of copying these constants and drifting whenever they change here. Given the profiles
 // themselves it counts the divider under the favorites too; given a count, rows only. `hasHeading`
 // counts the heading over the player rows (the picker's `heading`, on unless it's null), so a host
-// sizing a picker with the default heading needn't pass it.
-export function getProfilePickerContentSize(profiles: number | readonly Profile[], hasManageRow = false, colorSection?: Pick<ProfilePickerColorSection, 'swatches' | 'caption'>, hasHeading = true): ProfilePickerContentSize {
+// sizing a picker with the default heading needn't pass it. `hasRemoveRow` counts the Remove row
+// (the picker's `onRemove`) and the divider over it.
+export function getProfilePickerContentSize(profiles: number | readonly Profile[], hasManageRow = false, colorSection?: Pick<ProfilePickerColorSection, 'swatches' | 'caption'>, hasHeading = true, hasRemoveRow = false, width?: number): ProfilePickerContentSize {
   const profileCount = typeof profiles === 'number' ? profiles : profiles.length
-  const dividerCount = typeof profiles !== 'number' && hasFavoritesDivider(groupProfiles(profiles)) ? 1 : 0
-  return pickerContentSize(profileCount + 1 + (hasManageRow ? 1 : 0), colorSection, dividerCount, hasHeading ? 1 : 0)
+  const dividerCount = (typeof profiles !== 'number' && hasFavoritesDivider(groupProfiles(profiles)) ? 1 : 0) + (hasRemoveRow && hasManageRow ? 1 : 0)
+  return pickerContentSize(profileCount + 1 + (hasManageRow ? 1 : 0) + (hasRemoveRow ? 1 : 0), colorSection, dividerCount, hasHeading ? 1 : 0, width)
 }
 
 interface ProfilePickerProps<P extends Profile> {
@@ -93,6 +96,14 @@ interface ProfilePickerProps<P extends Profile> {
   // entirely. This component never manages profiles itself (see ProfilesManager for that); this is
   // selection-only.
   onManage?: () => void
+  // A Remove row, the menu's last, set apart under Manage and drawn in the theme's danger color: takes
+  // whoever's seat this is away (Jay, 2026-12-12, "Yes, move it": the shell's seats lost their x for
+  // it, the x having been the one way to remove a seat in the middle and the one a screen reader could
+  // use). Closes the menu, then calls this; the host does the rest, a confirm included. Omit to leave
+  // it off, as where the seat can't leave. `removeLabel` is what a screen reader says ("Remove
+  // Player 2"); the row itself reads Remove.
+  onRemove?: () => void
+  removeLabel?: string
   // Puts a Color row at the top of the popover, above the profile rows, and turns the trigger into
   // one button that leads with a chip: a circle in `color` (the color in effect) with the selected
   // profile's tag (`nullIcon` for the null selection), then the name and the chevron. For a host
@@ -127,11 +138,15 @@ interface ProfilePickerProps<P extends Profile> {
 // it keeps this popover from needing its own destructive-delete confirmation. Fully prop-driven -
 // no internal profile-storage access of its own, so the host app stays the one place that reads
 // its own persistence hook.
-export function ProfilePicker<P extends Profile>({ idPrefix, host, profiles, selectedId, takenId, takenIds, color, dark, align, alignOverride, guestLabel, caption, nullLabel = 'Player', nullIcon = 'account-off-outline', heading = 'Players', onSelect, onManage, colorSection, triggerStyle }: ProfilePickerProps<P>) {
+export function ProfilePicker<P extends Profile>({ idPrefix, host, profiles, selectedId, takenId, takenIds, color, dark, align, alignOverride, guestLabel, caption, nullLabel = 'Guest', nullIcon = 'account-off-outline', heading = 'Players', onSelect, onManage, onRemove, removeLabel = 'Remove', colorSection, triggerStyle }: ProfilePickerProps<P>) {
   const id = `${idPrefix}-profile`
   // A selected row fills with the profile's drawn color, the same one its ProfileChip would show.
   const colorPreview = useProfileColorPreview()
   const fg = dark ? '#FFFFFF' : '#000000'
+  // The remove confirm's color (hud's ConfirmDialog `destructive`, auto-paper's danger), as a label on the menu's own
+  // background (PickerMenu's menuBg): as it is on white, a brighter red on black, where #B00020 reads at only 2.9:1.
+  const { colors } = useAutoPaperTheme()
+  const removeColor = readableOn(colors.danger, dark ? '#000000' : '#FFFFFF')
 
   const selectedProfile = profiles.find((p) => p.id === selectedId) ?? null
   // The favorites, then everyone else under a divider, each alphabetical - this is the list that sees
@@ -140,8 +155,8 @@ export function ProfilePicker<P extends Profile>({ idPrefix, host, profiles, sel
   const groups = useMemo(() => groupProfiles(profiles), [profiles])
   const sortedProfiles = [...groups.favorites, ...groups.others]
   const dividerBefore = hasFavoritesDivider(groups) ? groups.others[0] : null
-  // The heading, the null row + each saved profile + (if passed) the manage row.
-  const contentSize = getProfilePickerContentSize(profiles, !!onManage, colorSection, !!heading)
+  // The heading, the null row + each saved profile + (if passed) the manage and remove rows.
+  const contentSize = getProfilePickerContentSize(profiles, !!onManage, colorSection, !!heading, !!onRemove)
   // `takenId` exactly as before; a `takenIds` entry skips this picker's own selection.
   const isTaken = (profileId: string) => profileId === takenId || (profileId !== selectedId && !!takenIds?.includes(profileId))
 
@@ -161,23 +176,48 @@ export function ProfilePicker<P extends Profile>({ idPrefix, host, profiles, sel
     onManage?.()
   }
 
+  const handleRemove = () => {
+    host.close()
+    onRemove?.()
+  }
+
   // Manage is pinned below the scrolling rows, the way a dialog's Done sits below its rows: always
   // reachable, with the rows fading out above its divider while there are more below (2026-10-16;
   // it used to be the list's last row and scrolled away with it). Tertiary - a navigation action,
   // not another selectable identity in the list above it, so it reads more like @tastic/hud's
   // SectionedDropdown All/Clear footer button (centered, bold) than a normal row. The accent is on
   // the icon only: a muted accent label on the menu's black read dim, almost disabled.
-  const manageFooter = onManage ? (
+  const manageRow = onManage ? (
     <TouchableRipple onPress={handleManage} style={pickerMenuStyles.row}>
       <View style={styles.manageRowInner}>
         <Icon source='account-cog-outline' size={16} color={color} />
         <Text style={[styles.manageLabel, { color: fg }]}>Manage</Text>
       </View>
     </TouchableRipple>
-  ) : undefined
+  ) : null
+  // Remove comes last, under its own divider: an action on the seat, not another way to pick who sits there. With it,
+  // Manage and Remove are the list's last rows rather than pinned below it (PickerMenu's footerScrolls), so a menu cut
+  // short by the room it has scrolls as one list, Remove at its end, rather than squeezing the players between the
+  // Color row and two pinned rows (Jay, 2026-12-12: "The whole thing should scroll, with the remove at the end").
+  const removeRow = onRemove ? (
+    <TouchableRipple onPress={handleRemove} style={pickerMenuStyles.row} accessibilityRole='button' accessibilityLabel={removeLabel}>
+      <View style={styles.manageRowInner}>
+        <Icon source='account-remove-outline' size={16} color={removeColor} />
+        <Text style={[styles.manageLabel, { color: removeColor }]}>Remove</Text>
+      </View>
+    </TouchableRipple>
+  ) : null
+  const manageFooter =
+    manageRow || removeRow ? (
+      <>
+        {manageRow}
+        {manageRow && removeRow ? <MenuDivider color={color} /> : null}
+        {removeRow}
+      </>
+    ) : undefined
 
   return (
-    <PickerMenu id={id} host={host} color={color} dark={dark} label={selectedProfile?.name ?? guestLabel} caption={caption} chip={colorSection ? { tag: selectedProfile?.tag, icon: selectedProfile ? 'account' : nullIcon } : undefined} colorSection={colorSection} homeColor={selectedProfile?.color} contentSize={contentSize} align={align} alignOverride={alignOverride} triggerStyle={triggerStyle} footer={manageFooter}>
+    <PickerMenu id={id} host={host} color={color} dark={dark} label={selectedProfile?.name ?? guestLabel} caption={caption} chip={colorSection ? { tag: selectedProfile?.tag, icon: selectedProfile ? 'account' : nullIcon } : undefined} colorSection={colorSection} homeColor={selectedProfile?.color} contentSize={contentSize} align={align} alignOverride={alignOverride} triggerStyle={triggerStyle} footer={manageFooter} footerScrolls={!!onRemove}>
       {heading ? <MenuHeading title={heading} fg={fg} /> : null}
       <IconRow icon={nullIcon} label={nullLabel} selected={selectedId === null} color={color} fg={fg} onPress={handleSelectGuest} />
 

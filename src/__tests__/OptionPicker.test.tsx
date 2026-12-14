@@ -12,6 +12,7 @@ import type { Profile } from '../types'
 
 // The same stand-ins as ProfilePicker.test.tsx (see its comment for why each peer is mocked).
 jest.mock('@rific/auto-paper', () => ({
+  useAutoPaperTheme: jest.fn(() => ({ dark: false, colors: { danger: '#B00020' } })),
   getContrastColor: jest.fn((color: string) => `contrast(${color})`),
   defaultColors: Array.from({ length: 20 }, (_, i) => ({ label: `Color ${i}`, value: `#0000${i.toString(16).padStart(2, '0')}` })),
   FadingScrollView: jest.fn((props: { children?: unknown }) => props.children ?? null)

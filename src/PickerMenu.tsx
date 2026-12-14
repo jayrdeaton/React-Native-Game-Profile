@@ -2,7 +2,7 @@ import { defaultColors, FadingScrollView, getContrastColor, type SeedColor } fro
 import { TouchableRipple } from '@rific/feedback-press'
 import type { PopoverHost, ViewInstance } from '@tastic/hud/chrome'
 import { MONO_FONT, PopoverBody, useAutoAlign, useLettering } from '@tastic/hud/chrome'
-import { ReactNode, RefObject, useState } from 'react'
+import { ReactNode, RefObject, useEffect, useState } from 'react'
 import { type LayoutChangeEvent, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native'
 import { Icon, Text } from 'react-native-paper'
 
@@ -12,18 +12,21 @@ import { useProfileDisplayColor, useProfileSwatchRenderer } from './ProfileColor
 import { drawSwatch, SwatchLayer } from './SwatchLayer'
 import type { Profile } from './types'
 
-// The trigger and popover ProfilePicker, OptionPicker and QuestionPicker share: a name trigger (or the chip pill),
+// The trigger and popover ProfilePicker, OptionPicker and SegmentedPicker share: a name trigger (or the chip pill),
 // a bordered menu of rows, and with a `colorSection` a Color row that swaps the menu for a page of
 // swatches. Not exported from index.ts: each picker owns its own rows.
 
 const TRIGGER_HEIGHT = 28
 const POPOVER_WIDTH = 220
-const ROW_HEIGHT = 36
+// How narrow a menu may be drawn to fit its room (a seat's menu in one of two side by side halves of a narrow
+// window: @tastic/hud's PlacementOptions `minWidth`). Its color page then has 4 swatches across in place of 5.
+export const PICKER_MENU_MIN_WIDTH = 180
+export const ROW_HEIGHT = 36
 const LIST_PADDING = 8
 const MENU_BORDER_WIDTH = 2
 // A row's own inset from the list's padded edge (`rowInner`'s paddingHorizontal); the color page
 // lines its swatches up with it.
-const ROW_INSET = 12
+export const ROW_INSET = 12
 // The chip trigger (see `colorSection`): a CHIP_SIZE circle inside a pill padded by CHIP_TRIGGER_PADDING.
 const CHIP_SIZE = 32
 const CHIP_TRIGGER_PADDING = 6
@@ -39,8 +42,8 @@ const PLAIN_TRIGGER_FIXED_WIDTH = PLAIN_TRIGGER_GAP + CHEVRON_SIZE
 
 // The color row and page (see `colorSection`). Every height here is fixed (explicit line heights),
 // so pickerContentSize can size them exactly. Swatches are the same 28pt circles as
-// @tastic/hud's InlineColorPicker, spread to span exactly the rows' content width (5 across, so
-// 20 colors fill 4 full rows), with the same spacing between rows.
+// @tastic/hud's InlineColorPicker, spread to span the rows' content width (5 across in the full menu,
+// so 20 colors fill 4 full rows; see gridLayout for a narrower one), with the same spacing between rows.
 const SWATCH_SIZE = 28
 const SWATCH_MIN_GAP = 6
 // The selected swatch's white ring, drawn inside its SWATCH_SIZE.
@@ -53,19 +56,28 @@ const COLOR_LABEL_LINE = 18
 const COLOR_CAPTION_LINE = 16
 // Every divider in the menu (under the Color row, over Manage, and between an OptionPicker's groups
 // of options): 1pt plus 4pt above and below.
-const DIVIDER_HEIGHT = 9
+export const DIVIDER_HEIGHT = 9
 // A heading over a group of rows (MenuHeading: ProfilePicker's players, an OptionPicker option's
 // `heading`): one 16pt line with 6pt above and 2pt below, as @tastic/hud's SectionedDropdown menu titles.
 const HEADING_LINE = 16
 const HEADING_TOP = 6
 const HEADING_BOTTOM = 2
-const HEADING_HEIGHT = HEADING_TOP + HEADING_LINE + HEADING_BOTTOM
+export const HEADING_HEIGHT = HEADING_TOP + HEADING_LINE + HEADING_BOTTOM
 // The color page: a back row, then the grid with this much space above and below it.
 const GRID_TOP = 4
 const GRID_BOTTOM = 8
-const GRID_WIDTH = POPOVER_WIDTH - 2 * MENU_BORDER_WIDTH - 2 * LIST_PADDING - 2 * ROW_INSET
-const GRID_COLUMNS = Math.floor((GRID_WIDTH + SWATCH_MIN_GAP) / (SWATCH_SIZE + SWATCH_MIN_GAP))
-const GRID_GAP = (GRID_WIDTH - GRID_COLUMNS * SWATCH_SIZE) / (GRID_COLUMNS - 1)
+
+// The color page's grid in a menu `width` wide: as many swatches across as fit the rows' content width with
+// at least SWATCH_MIN_GAP between them, spread across it. The swatches keep their size, so a narrower menu has
+// fewer across and more rows (Jay, 2026-12-12: drop a column rather than shrink them): 5 in the full 220, 4 from
+// 174 to 207, so at PICKER_MENU_MIN_WIDTH. The gap is a whole number, so a row never wraps early on a rounding,
+// and the grid as wide as its swatches and gaps, centred.
+export function gridLayout(width: number) {
+  const room = width - 2 * MENU_BORDER_WIDTH - 2 * LIST_PADDING - 2 * ROW_INSET
+  const columns = Math.max(1, Math.floor((room + SWATCH_MIN_GAP) / (SWATCH_SIZE + SWATCH_MIN_GAP)))
+  const gap = columns > 1 ? Math.floor((room - columns * SWATCH_SIZE) / (columns - 1)) : 0
+  return { columns, gap, width: columns * SWATCH_SIZE + (columns - 1) * gap }
+}
 
 // A color choice behind a row at the top of the popover (see ProfilePicker's `colorSection`).
 export interface ProfilePickerColorSection {
@@ -90,10 +102,18 @@ export interface ProfilePickerColorSection {
   // that swaps the two colors - when the other seat is the CPU, not a second person. Same as
   // InlineColorPicker's `allowSwapTaken`.
   allowSwapTaken?: boolean
+  // The row faded and not pressable, kept in its place so the rows under it don't move.
+  disabled?: boolean
 }
 
 // A complete placement decision for the popover: which way it opens, how tall it may grow, whether
 // this open's measurement has landed yet, and the ref attached to the measured trigger.
+// One label the trigger can show, and the detail under it (see PickerMenu's sizingLabels).
+export interface PickerTriggerText {
+  label: string
+  detail?: string
+}
+
 // Structurally identical to @tastic/hud's own `AlignResult` (the same shape `useAutoAlign` itself
 // returns), and a hud `AlignResult` (e.g. from `useZoneClampedAlign`) is assignable to this as-is.
 // The ref holds hud's `ViewInstance`, a View's instance under React Native's legacy types and its
@@ -104,6 +124,12 @@ export interface ProfilePickerAlignResult {
   maxHeight: number
   measured: boolean
   triggerRef: RefObject<ViewInstance | null>
+  // How far the box is slid sideways from where `align` puts it, to stay inside its room (hud's AlignResult
+  // `shift`, 0.45.0+).
+  shift?: number
+  // The width to draw the menu at, where it was narrowed to fit its room (hud's AlignResult `width`, 0.45.0+,
+  // from a placement asked with `minWidth`). Its color page's grid follows it.
+  width?: number
 }
 
 export interface ProfilePickerContentSize {
@@ -111,17 +137,27 @@ export interface ProfilePickerContentSize {
   height: number
 }
 
-function colorRowHeight(caption: string | undefined) {
-  return caption ? COLOR_ROW_CAPTIONED_HEIGHT : ROW_HEIGHT
+// In a menu narrowed to its room the caption has room for two lines (see captionWraps), and the row is a line taller.
+function colorRowHeight(caption: string | undefined, width: number) {
+  return caption ? COLOR_ROW_CAPTIONED_HEIGHT + (captionWraps(width) ? COLOR_CAPTION_LINE : 0) : ROW_HEIGHT
 }
 
-// The color page's content: the back row and the grid.
-function colorPageHeight(swatches: SeedColor[]) {
-  const rows = Math.ceil(swatches.length / GRID_COLUMNS)
-  return ROW_HEIGHT + GRID_TOP + rows * SWATCH_SIZE + (rows - 1) * GRID_GAP + GRID_BOTTOM
+// A menu narrower than the full one (narrowed to its room) lets the Color row's caption wrap rather than cut it
+// short: at the 180 floor a game's "DuelTastic only" has 80pt of the 108 it needs. The row is a line taller there
+// whether or not the caption takes it, so the menu's size is known before it's drawn.
+function captionWraps(width: number) {
+  return width < POPOVER_WIDTH
 }
 
-// The popover's content footprint for `rowCount` rows: always POPOVER_WIDTH wide, tall enough for
+// The color page's content in a menu `width` wide: the back row and the grid.
+function colorPageHeight(swatches: SeedColor[], width: number) {
+  const { columns, gap } = gridLayout(width)
+  const rows = Math.ceil(swatches.length / columns)
+  return ROW_HEIGHT + GRID_TOP + rows * SWATCH_SIZE + (rows - 1) * gap + GRID_BOTTOM
+}
+
+// The popover's content footprint for `rowCount` rows: POPOVER_WIDTH wide (or `width`, a menu narrowed to its
+// room, whose color page is taller), tall enough for
 // the rows plus the list's own padding. With a `colorSection`, it's the taller of the popover's two
 // pages, exactly: the list with the Color row and its divider on top, or the color page (a back row
 // and the swatches), so one placement fits whichever page is showing. It leaves out the menu's 2pt
@@ -129,10 +165,16 @@ function colorPageHeight(swatches: SeedColor[]) {
 // pixel-exact measurement. `dividerCount` is the dividers between the rows (an OptionPicker's
 // `dividerBefore`) and `headingCount` the headings over them (MenuHeading). getProfilePickerContentSize
 // and getOptionPickerContentSize count the rows for their own picker.
-export function pickerContentSize(rowCount: number, colorSection?: Pick<ProfilePickerColorSection, 'swatches' | 'caption'>, dividerCount = 0, headingCount = 0): ProfilePickerContentSize {
-  const list = rowCount * ROW_HEIGHT + dividerCount * DIVIDER_HEIGHT + headingCount * HEADING_HEIGHT + (colorSection ? colorRowHeight(colorSection.caption) + DIVIDER_HEIGHT : 0)
-  const content = colorSection ? Math.max(list, colorPageHeight(colorSection.swatches ?? defaultColors)) : list
-  return { width: POPOVER_WIDTH, height: LIST_PADDING * 2 + content }
+export function pickerContentSize(rowCount: number, colorSection?: Pick<ProfilePickerColorSection, 'swatches' | 'caption'>, dividerCount = 0, headingCount = 0, width = POPOVER_WIDTH): ProfilePickerContentSize {
+  return pickerListSize(rowCount * ROW_HEIGHT + dividerCount * DIVIDER_HEIGHT + headingCount * HEADING_HEIGHT, colorSection, width)
+}
+
+// The same for a list whose rows add up to `rowsHeight` (a SegmentedPicker's segments are taller than a row), in a
+// popover `width` wide: the list's padding, the Color row and its divider, or the color page where taller.
+export function pickerListSize(rowsHeight: number, colorSection?: Pick<ProfilePickerColorSection, 'swatches' | 'caption'>, width = POPOVER_WIDTH): ProfilePickerContentSize {
+  const list = rowsHeight + (colorSection ? colorRowHeight(colorSection.caption, width) + DIVIDER_HEIGHT : 0)
+  const content = colorSection ? Math.max(list, colorPageHeight(colorSection.swatches ?? defaultColors, width)) : list
+  return { width, height: LIST_PADDING * 2 + content }
 }
 
 interface PickerMenuProps {
@@ -147,28 +189,55 @@ interface PickerMenuProps {
   // A small line over the label naming what the pill picks ('Difficulty'), so a pill showing only its
   // value ('Any') says what it's for. It fits inside the chip pill's height. Uppercased here.
   caption?: string
+  // A small line under the label, in the caption's look: more of what the pill stands for than its label
+  // holds. Uppercased here.
+  detail?: string
+  // Every label (and detail) the trigger can show while its menu is open, when a pick in the menu changes
+  // them: the trigger is laid out as wide as the widest, so it keeps one width as they change and the menu
+  // drawn from it doesn't slide under the finger (a SegmentedPicker's CPUs and level). Uppercased here.
+  sizingLabels?: readonly PickerTriggerText[]
   // Turns the trigger into the chip pill: a circle in `color` with `tag` (or `icon`), then the label
   // and the chevron. Omit for the plain name trigger.
-  chip?: { tag?: string; icon: string }
+  // With `outlined`, a ring in `color` around the glyph in the text color (Jay, 2026-12-12: only the ring carries
+  // color, as a dial's does), for a pill that isn't anyone's (the CPUs). `size` and `iconSize` (0.34.0+) draw the chip
+  // at another size than CHIP_SIZE and its glyph at another than 60% of it (the shell's Players button beside hud's
+  // dials), the pill growing to hold it. `gap` (0.34.0+) sets an outlined chip that far from the label and caption, in place of
+  // CHIP_TRIGGER_GAP (8): the shell's Players button puts its ring as far from PLAYERS as hud's dial rows put a dial
+  // from its label. Its
+  // `ring` is drawn over the chip in place of that plain ring (the shell's seat ring), centered on it and taking
+  // no room, so the pill keeps its width.
+  chip?: { tag?: string; icon: string; outlined?: boolean; ring?: ReactNode; size?: number; iconSize?: number; gap?: number }
+  // Said after the trigger's label, not shown: what the chip's ring draws (the shell's "Medium").
+  accessibilityDetail?: string
   colorSection?: ProfilePickerColorSection
   // The color whose swatch carries a dot on the color page (see ColorPage).
   homeColor?: string
-  // The list page's size, from pickerContentSize, for the automatic placement.
+  // The list page's size, from pickerContentSize, for the automatic placement. Its width is the menu's.
   contentSize: ProfilePickerContentSize
   align?: 'left' | 'right' | 'center'
   alignOverride?: ProfilePickerAlignResult
   // The pressable trigger's own style (a host's background behind the pill). A `flexShrink` in it lets
   // the trigger give way in the host's row: see `shrinks` below.
   triggerStyle?: StyleProp<ViewStyle>
-  // Pinned under the list page's rows, behind a divider (ProfilePicker's Manage row).
+  // Under the list page's rows, behind a divider (ProfilePicker's Manage row): pinned below the scrolling rows, or
+  // with `footerScrolls` the list's last rows, inside the one scroll.
   footer?: ReactNode
+  footerScrolls?: boolean
   // Which page of its own the list shows (an OptionPicker group's), so a new one starts scrolled to its top
   pageKey?: string
+  // A value that changes when a pick moves the trigger with its popover open (the shell's Players button, the page
+  // laying out again for a new count of people). The popover moves with the trigger, then is placed again for
+  // where it landed, once the page has settled (RELAYOUT_SETTLE_MS).
+  relayoutKey?: string | number
   // The list page's rows.
   children: ReactNode
 }
 
-export function PickerMenu({ id, host, color, dark, label, caption, chip, colorSection, homeColor, contentSize, align: forcedAlign, alignOverride, triggerStyle, footer, pageKey, children }: PickerMenuProps) {
+// How long after a relayoutKey change the popover is placed again: a page's reflow (the shell's table runs 250ms)
+// and a little more.
+export const RELAYOUT_SETTLE_MS = 300
+
+export function PickerMenu({ id, host, color, dark, label, caption, detail, sizingLabels, chip, colorSection, homeColor, contentSize, align: forcedAlign, alignOverride, triggerStyle, footer, footerScrolls = false, pageKey, relayoutKey, accessibilityDetail, children }: PickerMenuProps) {
   const menuBg = dark ? '#000000' : '#FFFFFF'
   const fg = dark ? '#FFFFFF' : '#000000'
 
@@ -176,10 +245,27 @@ export function PickerMenu({ id, host, color, dark, label, caption, chip, colorS
   // Always called, even when `alignOverride` is supplied and this result goes unused - hooks can't
   // be conditional (see @tastic/hud's InlineColorPicker for the identical pattern). With an
   // override its triggerRef is never attached, so this hook's own measurement is a no-op.
-  const auto = useAutoAlign(open, contentSize.width, contentSize.height)
-  const placement = alignOverride ?? auto
+  // A new relayoutKey while open: the placement closes and opens again once the page has settled, which is the
+  // edge useAutoAlign measures on. Until then the popover keeps its old placement, moving with the trigger, then
+  // hides for the frame the measurement takes. (A trigger that mounts somewhere new with its popover open measures
+  // as it mounts.)
+  const [settledKey, setSettledKey] = useState(relayoutKey)
+  // Closed, nothing to place: a change then is settled at once (adjusted while rendering, as useAutoAlign's own
+  // open edge is), so the next open measures straight away.
+  if (!open && settledKey !== relayoutKey) setSettledKey(relayoutKey)
+  const settling = open && settledKey !== relayoutKey
+  useEffect(() => {
+    if (!settling) return
+    const timer = setTimeout(() => setSettledKey(relayoutKey), RELAYOUT_SETTLE_MS)
+    return () => clearTimeout(timer)
+  }, [settling, relayoutKey])
+  const auto = useAutoAlign(open && !settling, contentSize.width, contentSize.height)
+  // Profile's own shape of a placement, so `width` (and, with hud 0.45.0, `shift`) read the same from either.
+  const placement: ProfilePickerAlignResult = alignOverride ?? auto
   const { maxHeight, measured, triggerRef, verticalAlign } = placement
   const align = forcedAlign ?? placement.align
+  // Narrowed to fit its room where the placement says so (a seat's menu in a narrow half), else the list's width.
+  const menuWidth = placement.width ?? contentSize.width
 
   // The chip trigger is a whole pill, so the caret points at its middle: PopoverBody places the
   // caret half a `triggerSize` in from the side the popover is aligned to, so the pill's own width
@@ -197,8 +283,11 @@ export function PickerMenu({ id, host, color, dark, label, caption, chip, colorS
   }
   const triggerLabel = label.toUpperCase()
   const triggerCaption = caption?.toUpperCase()
+  const triggerDetail = detail?.toUpperCase()
+  const accessibilityLabel = [triggerCaption, triggerLabel, triggerDetail, accessibilityDetail].filter(Boolean).join(', ')
   // Shown on the list page only (see the footer below).
   const showFooter = !!footer && !showColorPage
+  const pinFooter = showFooter && !footerScrolls
 
   // A host's `flexShrink` is how far the trigger gives way in the host's row, so it goes on the anchor,
   // which is the host's flex item (on the pressable it would only squeeze the pill's height), down to
@@ -211,25 +300,62 @@ export function PickerMenu({ id, host, color, dark, label, caption, chip, colorS
   // The pill's label in the game's own lettering (hud's LetteringProvider: AlphaTastic's title font).
   const { label: lettering } = useLettering()
   const shrinks = typeof flexShrink === 'number' && flexShrink > 0
-  const anchorShrink = shrinks ? { flexShrink, minWidth: chipTrigger ? CHIP_TRIGGER_FIXED_WIDTH : PLAIN_TRIGGER_FIXED_WIDTH } : undefined
+  // The chip's own size (CHIP_SIZE but where a host gives another), and the pill's parts that follow it.
+  const chipSize = chip?.size ?? CHIP_SIZE
+  const sized = chipSize === CHIP_SIZE ? null : chipSizeStyles(chipSize)
+  // The chip's own gap to the text, where a host gives one: the row's gap stands between the text and the chevron, so
+  // the chip makes up the difference.
+  const chipGapExtra = (chip?.gap ?? CHIP_TRIGGER_GAP) - CHIP_TRIGGER_GAP
+  const chipGapStyle = chipGapExtra === 0 ? null : { marginRight: chipGapExtra }
+  const anchorShrink = shrinks ? { flexShrink, minWidth: chipTrigger ? CHIP_TRIGGER_FIXED_WIDTH + chipSize - CHIP_SIZE + chipGapExtra : PLAIN_TRIGGER_FIXED_WIDTH } : undefined
 
   return (
     <View style={[styles.anchor, anchorShrink, open && styles.anchorOpen]} onLayout={handleAnchorLayout}>
       {/* The cap goes before the host's style, so a host's own maxWidth still wins. */}
-      <TouchableRipple onPress={handleTriggerPress} borderless={chipTrigger} style={[styles.trigger, chipTrigger && styles.chipTrigger, shrinks && styles.triggerShrinks, shrinks ? pillStyle : triggerStyle]} accessibilityRole='button' accessibilityLabel={triggerCaption ? `${triggerCaption}, ${triggerLabel}` : triggerLabel}>
-        <View ref={triggerRef} collapsable={false} style={chipTrigger ? styles.chipTriggerInner : styles.triggerInner}>
-          {chip && <IdentityChip color={color} tag={chip.tag} icon={chip.icon} size={CHIP_SIZE} />}
+      <TouchableRipple onPress={handleTriggerPress} borderless={chipTrigger} style={[styles.trigger, chipTrigger && styles.chipTrigger, chipTrigger && sized?.trigger, shrinks && styles.triggerShrinks, shrinks ? pillStyle : triggerStyle]} accessibilityRole='button' accessibilityLabel={accessibilityLabel}>
+        <View ref={triggerRef} collapsable={false} style={chipTrigger ? [styles.chipTriggerInner, sized?.inner] : styles.triggerInner}>
+          {chip &&
+            (chip.outlined ? (
+              <View style={[styles.outlinedChip, sized?.chip, chipGapStyle, chip.ring ? styles.ringedChip : { borderColor: color }]}>
+                {chip.ring ? (
+                  <View style={styles.chipRing} pointerEvents='none' aria-hidden importantForAccessibility='no-hide-descendants' accessibilityElementsHidden>
+                    {chip.ring}
+                  </View>
+                ) : null}
+                <Icon source={chip.icon} size={chip.iconSize ?? chipSize * 0.6} color={fg} />
+              </View>
+            ) : (
+              <IdentityChip color={color} tag={chip.tag} icon={chip.icon} size={chipSize} />
+            ))}
           {/* The chip trigger's name and chevron are plain fg: the chip carries the color, and a muted
           color on the host's pill read dim. The plain trigger keeps the color, which is what tells a
           multi-seat game's seats apart. */}
-          {triggerCaption ? (
+          {triggerCaption || triggerDetail || sizingLabels?.length ? (
             <View style={styles.triggerText}>
-              <Text style={[styles.triggerCaption, { color: chipTrigger ? fg : color }, lettering, styles.triggerCaptionSize]} numberOfLines={1}>
-                {triggerCaption}
-              </Text>
+              {triggerCaption ? (
+                <Text style={[styles.triggerCaption, { color: chipTrigger ? fg : color }, lettering, styles.triggerCaptionSize]} numberOfLines={1}>
+                  {triggerCaption}
+                </Text>
+              ) : null}
               <Text style={[styles.triggerLabel, { color: chipTrigger ? fg : color }, lettering]} numberOfLines={1}>
                 {triggerLabel}
               </Text>
+              {triggerDetail ? (
+                <Text style={[styles.triggerCaption, { color: chipTrigger ? fg : color }, lettering, styles.triggerCaptionSize]} numberOfLines={1}>
+                  {triggerDetail}
+                </Text>
+              ) : null}
+              {/* No height and unseen: only their widths count, holding the column at the widest. */}
+              {sizingLabels?.flatMap(({ label: each, detail: eachDetail }, index) => [
+                <Text key={`label-${index}`} style={[styles.triggerLabel, lettering, styles.sizingLine]} numberOfLines={1} aria-hidden importantForAccessibility='no' accessibilityElementsHidden>
+                  {each.toUpperCase()}
+                </Text>,
+                eachDetail ? (
+                  <Text key={`detail-${index}`} style={[styles.triggerCaption, lettering, styles.triggerCaptionSize, styles.sizingLine]} numberOfLines={1} aria-hidden importantForAccessibility='no' accessibilityElementsHidden>
+                    {eachDetail.toUpperCase()}
+                  </Text>
+                ) : null
+              ])}
             </View>
           ) : (
             <Text style={[styles.triggerLabel, { color: chipTrigger ? fg : color }, lettering]} numberOfLines={1}>
@@ -251,26 +377,35 @@ export function PickerMenu({ id, host, color, dark, label, caption, chip, colorS
             {
               backgroundColor: menuBg,
               borderColor: color,
-              width: POPOVER_WIDTH,
+              width: menuWidth,
               maxHeight
             }
           ]}
         >
           {/* Keyed by page, so swapping pages starts the new one scrolled to its top. */}
-          <FadingScrollView key={showColorPage ? 'color' : `list:${pageKey ?? ''}`} contentContainerStyle={[styles.menuContent, showFooter && styles.menuContentAboveFooter]} showsVerticalScrollIndicator={false}>
+          <FadingScrollView key={showColorPage ? 'color' : `list:${pageKey ?? ''}`} contentContainerStyle={[styles.menuContent, pinFooter && styles.menuContentAboveFooter]} showsVerticalScrollIndicator={false}>
             {colorSection && colorPage ? (
-              <ColorPage section={colorSection} homeColor={homeColor} fg={fg} onBack={() => setColorPage(false)} />
+              <ColorPage section={colorSection} homeColor={homeColor} fg={fg} width={menuWidth} onBack={() => setColorPage(false)} />
             ) : (
               <>
-                {colorSection && <ColorRow section={colorSection} fg={fg} dividerColor={color} onPress={() => setColorPage(true)} />}
+                {colorSection && <ColorRow section={colorSection} fg={fg} dividerColor={color} menuWidth={menuWidth} onPress={() => setColorPage(true)} />}
                 {children}
+                {/* Scrolling with the rows, the menu is one list wherever it's cut short (Jay, 2026-12-12: a seat's
+                menu squeezed between Color and its pinned Manage and Remove showed a sliver of its players). It
+                lays out as the pinned footer does when there's room: the same divider, insets and height. */}
+                {showFooter && footerScrolls && (
+                  <>
+                    <MenuDivider color={color} />
+                    {footer}
+                  </>
+                )}
               </>
             )}
           </FadingScrollView>
           {/* The footer is pinned below the scrolling rows, the way a dialog's Done sits below its
           rows: always reachable, with the rows fading out above its divider while there are more
           below. Not on the color page, which only has the back row and the swatches. */}
-          {showFooter && (
+          {pinFooter && (
             <View style={styles.menuFooter}>
               <MenuDivider color={color} />
               {footer}
@@ -283,7 +418,9 @@ export function PickerMenu({ id, host, color, dark, label, caption, chip, colorS
 }
 
 interface IconRowProps {
-  icon: string
+  // Left out, the row has no icon and its label starts where the menu's headings do (SegmentedPicker's level rows
+  // when the game's levels have none).
+  icon?: string
   // The icon's color while the row isn't selected (an OptionPicker option's own `color`). Defaults to
   // `fg`, like the label.
   iconColor?: string
@@ -291,6 +428,8 @@ interface IconRowProps {
   // and filled with their own drawn color while selected, as ProfilePicker's rows are.
   profile?: Profile
   label: string
+  // A smaller, fainter line at the row's end (a CPU level's own name in the game, "Rattler").
+  detail?: string
   // Fills the row with `color` (its icon and label then contrast against it).
   selected: boolean
   color: string
@@ -298,8 +437,6 @@ interface IconRowProps {
   disabled?: boolean
   // An icon at the row's far end: a chevron on a row that opens a page of its own (an OptionPicker group)
   trailing?: string
-  // What's picked on that page, before the icon (a QuestionPicker's answer)
-  detail?: string
   onPress: () => void
 }
 
@@ -307,7 +444,7 @@ interface IconRowProps {
 // A selected row's own background fills entirely with its identity color - matching how a selected
 // row reads elsewhere (see @tastic/hud's SectionedDropdown) rather than a checkmark bolted onto an
 // otherwise-plain row.
-export function IconRow({ icon, iconColor, profile, label, selected, color, fg, disabled = false, trailing, detail, onPress }: IconRowProps) {
+export function IconRow({ icon, iconColor, profile, label, detail, selected, color, fg, disabled = false, trailing, onPress }: IconRowProps) {
   const profileColor = useProfileDisplayColor(profile?.color ?? color)
   const fill = profile ? profileColor : color
   const textColor = selected ? getContrastColor(fill) : fg
@@ -319,24 +456,20 @@ export function IconRow({ icon, iconColor, profile, label, selected, color, fg, 
         own doc), so this row's icon stays lined up with every other row regardless of selection. */}
         {profile ? (
           <ProfileChip profile={profile} filled={!selected} />
-        ) : (
+        ) : icon ? (
           <View style={styles.iconSlot}>
             <Icon source={icon} size={13} color={selected ? textColor : (iconColor ?? textColor)} />
           </View>
-        )}
+        ) : null}
         <Text style={[pickerMenuStyles.rowLabel, { color: textColor }]} numberOfLines={1}>
           {label}
         </Text>
-        {detail !== undefined && (
+        {detail ? (
           <Text style={[styles.rowDetail, { color: textColor }]} numberOfLines={1}>
             {detail}
           </Text>
-        )}
-        {trailing && (
-          <View style={detail !== undefined && styles.trailingBesideDetail}>
-            <Icon source={trailing} size={18} color={textColor} />
-          </View>
-        )}
+        ) : null}
+        {trailing && <Icon source={trailing} size={18} color={textColor} />}
       </View>
     </TouchableRipple>
   )
@@ -360,15 +493,15 @@ export function BackRow({ label, fg, onPress }: { label: string; fg: string; onP
 
 // The list page's top row: a swatch of the color in effect, the label (and caption), and a chevron
 // to the color page. A divider sets it apart from the selectable rows under it.
-function ColorRow({ section, fg, dividerColor, onPress }: { section: ProfilePickerColorSection; fg: string; dividerColor: string; onPress: () => void }) {
-  const { value, previewValue, label = 'Color', caption } = section
+function ColorRow({ section, fg, dividerColor, menuWidth, onPress }: { section: ProfilePickerColorSection; fg: string; dividerColor: string; menuWidth: number; onPress: () => void }) {
+  const { value, previewValue, label = 'Color', caption, disabled = false } = section
   const renderSwatch = useProfileSwatchRenderer()
   const drawn = previewValue ? previewValue(value) : value
   const drawing = drawSwatch(renderSwatch, drawn, COLOR_ROW_SWATCH_SIZE, 'colorRow')
   return (
     <>
-      <TouchableRipple onPress={onPress} style={[pickerMenuStyles.row, { height: colorRowHeight(caption) }]} accessibilityRole='button' accessibilityLabel={caption ? `${label}, ${caption}` : label}>
-        <View style={pickerMenuStyles.rowInner}>
+      <TouchableRipple disabled={disabled} onPress={onPress} style={[pickerMenuStyles.row, { height: colorRowHeight(caption, menuWidth) }]} accessibilityRole='button' accessibilityLabel={caption ? `${label}, ${caption}` : label} accessibilityState={{ disabled }}>
+        <View style={[pickerMenuStyles.rowInner, disabled && pickerMenuStyles.rowDisabled]}>
           {/* A ProfileColorProvider renderSwatch draws it in place of the flat fill. */}
           <View style={[styles.colorRowSwatch, drawing === null && { backgroundColor: drawn }]}>{drawing !== null && <SwatchLayer size={COLOR_ROW_SWATCH_SIZE}>{drawing}</SwatchLayer>}</View>
           <View style={styles.colorRowText}>
@@ -376,7 +509,7 @@ function ColorRow({ section, fg, dividerColor, onPress }: { section: ProfilePick
               {label}
             </Text>
             {caption ? (
-              <Text style={[styles.colorRowCaption, { color: fg }]} numberOfLines={1}>
+              <Text style={[styles.colorRowCaption, { color: fg }]} numberOfLines={captionWraps(menuWidth) ? 2 : 1}>
                 {caption}
               </Text>
             ) : null}
@@ -407,6 +540,12 @@ export function MenuHeading({ title, fg }: { title: string; fg: string }) {
   )
 }
 
+// The grid's width and gaps for a menu `width` wide (see gridLayout).
+function gridStyle(width: number): ViewStyle {
+  const { gap, width: gridWidth } = gridLayout(width)
+  return { columnGap: gap, rowGap: gap, width: gridWidth }
+}
+
 // The color page: a back row to the list, then the swatches. `homeColor` is the selected profile's
 // own color: its swatch carries a dot, so a player who has picked something else can find their way
 // back to it (the profile's row shows that color, but matching it to one of two similar swatches by
@@ -415,14 +554,14 @@ export function MenuHeading({ title, fg }: { title: string; fg: string }) {
 // and disabled, or a swap icon when `allowSwapTaken` lets it be picked. A ProfileColorProvider
 // `renderSwatch` draws each swatch in place of its flat fill (inside the selected one's ring), with
 // the mark's contrast still taken from the swatch's own color.
-function ColorPage({ section, homeColor, fg, onBack }: { section: ProfilePickerColorSection; homeColor?: string; fg: string; onBack: () => void }) {
+function ColorPage({ section, homeColor, fg, width, onBack }: { section: ProfilePickerColorSection; homeColor?: string; fg: string; width: number; onBack: () => void }) {
   const { value, onChange, previewValue, swatches = defaultColors, label = 'Color', takenValue, takenValues, allowSwapTaken } = section
   const renderSwatch = useProfileSwatchRenderer()
   const displayFor = previewValue ?? ((hex: string) => hex)
   return (
     <>
       <BackRow label={label} fg={fg} onPress={onBack} />
-      <View style={styles.swatches}>
+      <View style={[styles.swatches, gridStyle(width)]}>
         {swatches.map((swatch) => {
           const selected = swatch.value.toLowerCase() === value.toLowerCase()
           const isHomeColor = !!homeColor && swatch.value.toLowerCase() === homeColor.toLowerCase()
@@ -478,6 +617,12 @@ export const pickerMenuStyles = StyleSheet.create({
   }
 })
 
+// A chip of another size than CHIP_SIZE: the chip itself, and the pill around it, padded and rounded the same.
+function chipSizeStyles(size: number) {
+  const height = size + 2 * CHIP_TRIGGER_PADDING
+  return { chip: { borderRadius: size / 2, height: size, width: size }, inner: { height }, trigger: { borderRadius: height / 2 } }
+}
+
 const styles = StyleSheet.create({
   anchor: {
     position: 'relative'
@@ -486,6 +631,18 @@ const styles = StyleSheet.create({
   // view its own stacking context, so the elevation has to live on the anchor itself.
   anchorOpen: {
     zIndex: 100
+  },
+  // A chip's `ring`: a square 2pt past the chip on every side (36 around the 32pt chip), its drawing centered there.
+  // Absolute insets start inside the chip's 2pt border (outlinedChip's borderWidth), so -4 is that border and 2pt
+  // more: at -2 the slot was only the chip's own 32, and a 36pt drawing was pushed off center and cut at the bottom.
+  chipRing: {
+    alignItems: 'center',
+    bottom: -4,
+    justifyContent: 'center',
+    left: -4,
+    position: 'absolute',
+    right: -4,
+    top: -4
   },
   // The pill, rounded at both ends. The host adds its own background through `triggerStyle`.
   chipTrigger: {
@@ -584,10 +741,29 @@ const styles = StyleSheet.create({
     paddingBottom: LIST_PADDING,
     paddingHorizontal: LIST_PADDING
   },
-  // An answer beside its question: small enough that a 10-letter one ("King Cobra") fits beside "Level".
+  // A SegmentedPicker's chip: the chip's size, a ring in place of the fill.
+  outlinedChip: {
+    alignItems: 'center',
+    borderRadius: CHIP_SIZE / 2,
+    borderWidth: 2,
+    height: CHIP_SIZE,
+    justifyContent: 'center',
+    width: CHIP_SIZE
+  },
+  // A chip with a ring of its own: no plain ring under it.
+  ringedChip: {
+    borderColor: 'transparent'
+  },
   rowDetail: {
     fontSize: 12,
+    maxWidth: 110,
     opacity: 0.7
+  },
+  // A line of sizingLabels: its width only.
+  sizingLine: {
+    height: 0,
+    opacity: 0,
+    overflow: 'hidden'
   },
   swatch: {
     alignItems: 'center',
@@ -614,18 +790,12 @@ const styles = StyleSheet.create({
     opacity: 0.35
   },
   swatches: {
-    columnGap: GRID_GAP,
+    alignSelf: 'center',
     flexDirection: 'row',
     flexWrap: 'wrap',
     marginBottom: GRID_BOTTOM,
     marginHorizontal: ROW_INSET,
-    marginTop: GRID_TOP,
-    rowGap: GRID_GAP,
-    width: GRID_WIDTH
-  },
-  // The chevron's own side bearing, given to the answer beside it.
-  trailingBesideDetail: {
-    marginLeft: -4
+    marginTop: GRID_TOP
   },
   trigger: {
     alignSelf: 'flex-start'
