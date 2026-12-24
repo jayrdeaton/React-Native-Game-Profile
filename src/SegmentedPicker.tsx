@@ -1,12 +1,13 @@
 import { getContrastColor } from '@rific/auto-paper'
 import { TouchableRipple } from '@rific/feedback-press'
 import type { PopoverHost } from '@tastic/hud/chrome'
+import { useMenuLook } from '@tastic/hud/chrome'
 import type { ReactNode } from 'react'
 import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native'
 import { Text } from 'react-native-paper'
 
 import type { OptionPickerOption } from './OptionPicker'
-import { HEADING_HEIGHT, IconRow, MenuHeading, pickerListSize, PickerMenu, pickerMenuStyles, type PickerTriggerText, type ProfilePickerAlignResult, type ProfilePickerContentSize, ROW_HEIGHT } from './PickerMenu'
+import { HEADING_HEIGHT, IconRow, MENU_BORDER_WIDTH, MenuHeading, pickerListSize, PickerMenu, pickerMenuStyles, type PickerTriggerText, type ProfilePickerAlignResult, type ProfilePickerContentSize, ROW_HEIGHT } from './PickerMenu'
 
 // A little wider than the other pickers' 220pt menus: a row holds a level and the game's own name for it.
 const SEGMENTED_POPOVER_WIDTH = 240
@@ -69,6 +70,8 @@ interface SegmentedPickerProps {
   // dials at their size (the shell's Players button on its two-seat page). The pill grows to hold it.
   chipSize?: number
   iconSize?: number
+  // The glyph's color, where `ring` puts something of its own under it (a game's own dial, hud's DialFaceProvider).
+  iconColor?: string
   // How far the chip sits from the label and caption (8 by default): the shell's Players button gives the gap that puts
   // its ring as far from PLAYERS as hud's dial rows put a dial from its label.
   chipGap?: number
@@ -89,13 +92,13 @@ interface SegmentedPickerProps {
 // of segments under their headings, then a list of rows under another, all on the one page, no drill-down. A pick
 // leaves the menu open, so everything can be set in one go, even one that moves the button (its `relayoutKey`
 // places the menu again where the button lands); a press away closes it.
-export function SegmentedPicker({ id, host, segments, section, label, sizingLabels, caption, color, dark, icon, chipSize, iconSize, chipGap, align, alignOverride, triggerStyle, relayoutKey, ring, accessibilityDetail }: SegmentedPickerProps) {
-  const fg = dark ? '#FFFFFF' : '#000000'
+export function SegmentedPicker({ id, host, segments, section, label, sizingLabels, caption, color, dark, icon, chipSize, iconSize, iconColor, chipGap, align, alignOverride, triggerStyle, relayoutKey, ring, accessibilityDetail }: SegmentedPickerProps) {
+  const { fontFamily, text: fg } = useMenuLook({ color, dark, borderWidth: MENU_BORDER_WIDTH })
   return (
-    <PickerMenu id={id} host={host} color={color} dark={dark} label={label} caption={caption} sizingLabels={sizingLabels} chip={{ icon, outlined: true, ring, size: chipSize, iconSize, gap: chipGap }} contentSize={getSegmentedPickerContentSize(segments, section)} align={align} alignOverride={alignOverride} triggerStyle={triggerStyle} relayoutKey={relayoutKey} accessibilityDetail={accessibilityDetail}>
+    <PickerMenu id={id} host={host} color={color} dark={dark} label={label} caption={caption} sizingLabels={sizingLabels} chip={{ icon, outlined: true, ring, size: chipSize, iconSize, iconColor, gap: chipGap }} contentSize={getSegmentedPickerContentSize(segments, section)} align={align} alignOverride={alignOverride} triggerStyle={triggerStyle} relayoutKey={relayoutKey} accessibilityDetail={accessibilityDetail}>
       {segments?.map((row) => (
         <View key={row.heading}>
-          <MenuHeading title={row.heading} fg={fg} />
+          <MenuHeading title={row.heading} fg={fg} fontFamily={fontFamily} />
           <View style={styles.segments} accessibilityRole='radiogroup' accessibilityLabel={row.heading}>
             {row.options.map((option) => {
               const picked = option.value === row.value
@@ -118,7 +121,7 @@ export function SegmentedPicker({ id, host, segments, section, label, sizingLabe
       {section && (
         <>
           <View style={section.disabled && pickerMenuStyles.rowDisabled}>
-            <MenuHeading title={section.heading} fg={fg} />
+            <MenuHeading title={section.heading} fg={fg} fontFamily={fontFamily} />
           </View>
           {/* A row with no icon of its own draws none: the chip's glyph beside every level read wrong (the people
           glyph beside CardTastic's Easy, Medium and Hard, Jay 2026-12-12) */}

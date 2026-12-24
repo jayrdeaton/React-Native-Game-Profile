@@ -23,6 +23,7 @@ jest.mock('@rific/feedback-press', () => ({
 }))
 
 jest.mock('@tastic/hud/chrome', () => ({
+  ...jest.requireActual('../__mocks__/hudMenu'),
   MONO_FONT: 'monospace',
   useLettering: jest.fn(() => ({})),
   PopoverBody: jest.fn((props: { visible?: boolean; children?: unknown }) => (props.visible ? (props.children ?? null) : null)),

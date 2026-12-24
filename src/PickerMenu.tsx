@@ -1,7 +1,7 @@
 import { defaultColors, FadingScrollView, getContrastColor, type SeedColor } from '@rific/auto-paper'
 import { TouchableRipple } from '@rific/feedback-press'
 import type { PopoverHost, ViewInstance } from '@tastic/hud/chrome'
-import { MONO_FONT, PopoverBody, useAutoAlign, useLettering } from '@tastic/hud/chrome'
+import { MenuSurfaceFrame, MONO_FONT, PopoverBody, useAutoAlign, useLettering, useMenuLook } from '@tastic/hud/chrome'
 import { ReactNode, RefObject, useEffect, useState } from 'react'
 import { type LayoutChangeEvent, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native'
 import { Icon, Text } from 'react-native-paper'
@@ -23,7 +23,7 @@ const POPOVER_WIDTH = 220
 export const PICKER_MENU_MIN_WIDTH = 180
 export const ROW_HEIGHT = 36
 const LIST_PADDING = 8
-const MENU_BORDER_WIDTH = 2
+export const MENU_BORDER_WIDTH = 2
 // A row's own inset from the list's padded edge (`rowInner`'s paddingHorizontal); the color page
 // lines its swatches up with it.
 export const ROW_INSET = 12
@@ -71,9 +71,11 @@ const GRID_BOTTOM = 8
 // at least SWATCH_MIN_GAP between them, spread across it. The swatches keep their size, so a narrower menu has
 // fewer across and more rows (Jay, 2026-12-12: drop a column rather than shrink them): 5 in the full 220, 4 from
 // 174 to 207, so at PICKER_MENU_MIN_WIDTH. The gap is a whole number, so a row never wraps early on a rounding,
-// and the grid as wide as its swatches and gaps, centred.
-export function gridLayout(width: number) {
-  const room = width - 2 * MENU_BORDER_WIDTH - 2 * LIST_PADDING - 2 * ROW_INSET
+// and the grid as wide as its swatches and gaps, centred. `edge` is what the menu keeps clear round its rows: its
+// border, or the edge of a game's own surface (hud's MenuSurfaceProvider), which has the same counts at both of
+// those widths while it's 5 or less.
+export function gridLayout(width: number, edge = MENU_BORDER_WIDTH) {
+  const room = width - 2 * edge - 2 * LIST_PADDING - 2 * ROW_INSET
   const columns = Math.max(1, Math.floor((room + SWATCH_MIN_GAP) / (SWATCH_SIZE + SWATCH_MIN_GAP)))
   const gap = columns > 1 ? Math.floor((room - columns * SWATCH_SIZE) / (columns - 1)) : 0
   return { columns, gap, width: columns * SWATCH_SIZE + (columns - 1) * gap }
@@ -204,9 +206,10 @@ interface PickerMenuProps {
   // dials), the pill growing to hold it. `gap` (0.34.0+) sets an outlined chip that far from the label and caption, in place of
   // CHIP_TRIGGER_GAP (8): the shell's Players button puts its ring as far from PLAYERS as hud's dial rows put a dial
   // from its label. Its
+  // `iconColor` colors an outlined chip's glyph, where the ring puts something of its own under it (a game's dial).
   // `ring` is drawn over the chip in place of that plain ring (the shell's seat ring), centered on it and taking
   // no room, so the pill keeps its width.
-  chip?: { tag?: string; icon: string; outlined?: boolean; ring?: ReactNode; size?: number; iconSize?: number; gap?: number }
+  chip?: { tag?: string; icon: string; outlined?: boolean; ring?: ReactNode; size?: number; iconSize?: number; iconColor?: string; gap?: number }
   // Said after the trigger's label, not shown: what the chip's ring draws (the shell's "Medium").
   accessibilityDetail?: string
   colorSection?: ProfilePickerColorSection
@@ -238,7 +241,8 @@ interface PickerMenuProps {
 export const RELAYOUT_SETTLE_MS = 300
 
 export function PickerMenu({ id, host, color, dark, label, caption, detail, sizingLabels, chip, colorSection, homeColor, contentSize, align: forcedAlign, alignOverride, triggerStyle, footer, footerScrolls = false, pageKey, relayoutKey, accessibilityDetail, children }: PickerMenuProps) {
-  const menuBg = dark ? '#000000' : '#FFFFFF'
+  // The menu's own box and words (the game's surface, or black or white with a border). The trigger's are `fg`.
+  const { boxStyle, caret, edgeWidth, text } = useMenuLook({ color, dark, borderWidth: MENU_BORDER_WIDTH })
   const fg = dark ? '#FFFFFF' : '#000000'
 
   const open = host.openId === id
@@ -323,7 +327,7 @@ export function PickerMenu({ id, host, color, dark, label, caption, detail, sizi
                     {chip.ring}
                   </View>
                 ) : null}
-                <Icon source={chip.icon} size={chip.iconSize ?? chipSize * 0.6} color={fg} />
+                <Icon source={chip.icon} size={chip.iconSize ?? chipSize * 0.6} color={chip.iconColor ?? fg} />
               </View>
             ) : (
               <IdentityChip color={color} tag={chip.tag} icon={chip.icon} size={chipSize} />
@@ -368,51 +372,43 @@ export function PickerMenu({ id, host, color, dark, label, caption, detail, sizi
       </TouchableRipple>
 
       {/* Gated on `measured`, not just `open` - see InlineColorPicker's identical fix. */}
-      <PopoverBody visible={open && measured} align={align} verticalAlign={verticalAlign} shift={shift} caretColor={menuBg} caretBorderColor={color} caretBorderWidth={MENU_BORDER_WIDTH} triggerSize={chipTrigger ? triggerWidth : TRIGGER_HEIGHT}>
-        {/* The box (background, border, max height) is a plain View around the scroller, so
-        FadingScrollView's edge fade - the same cue as a dialog's scrolling rows - masks only the
-        rows, never the menu's own border or background. */}
-        <View
-          style={[
-            styles.menu,
-            {
-              backgroundColor: menuBg,
-              borderColor: color,
-              width: menuWidth,
-              maxHeight
-            }
-          ]}
-        >
-          {/* Keyed by page, so swapping pages starts the new one scrolled to its top. */}
-          <FadingScrollView key={showColorPage ? 'color' : `list:${pageKey ?? ''}`} contentContainerStyle={[styles.menuContent, pinFooter && styles.menuContentAboveFooter]} showsVerticalScrollIndicator={false}>
-            {colorSection && colorPage ? (
-              <ColorPage section={colorSection} homeColor={homeColor} fg={fg} width={menuWidth} onBack={() => setColorPage(false)} />
-            ) : (
-              <>
-                {colorSection && <ColorRow section={colorSection} fg={fg} dividerColor={color} menuWidth={menuWidth} onPress={() => setColorPage(true)} />}
-                {children}
-                {/* Scrolling with the rows, the menu is one list wherever it's cut short (Jay, 2026-12-12: a seat's
-                menu squeezed between Color and its pinned Manage and Remove showed a sliver of its players). It
-                lays out as the pinned footer does when there's room: the same divider, insets and height. */}
-                {showFooter && footerScrolls && (
-                  <>
-                    <MenuDivider color={color} />
-                    {footer}
-                  </>
-                )}
-              </>
+      <PopoverBody visible={open && measured} align={align} verticalAlign={verticalAlign} shift={shift} {...caret} triggerSize={chipTrigger ? triggerWidth : TRIGGER_HEIGHT}>
+        <MenuSurfaceFrame color={color} dark={dark}>
+          {/* The box (background, border, max height) is a plain View around the scroller, so
+          FadingScrollView's edge fade - the same cue as a dialog's scrolling rows - masks only the
+          rows, never the menu's own border or background. */}
+          <View style={[styles.menu, boxStyle, { width: menuWidth, maxHeight }]}>
+            {/* Keyed by page, so swapping pages starts the new one scrolled to its top. */}
+            <FadingScrollView key={showColorPage ? 'color' : `list:${pageKey ?? ''}`} contentContainerStyle={[styles.menuContent, pinFooter && styles.menuContentAboveFooter]} showsVerticalScrollIndicator={false}>
+              {colorSection && colorPage ? (
+                <ColorPage section={colorSection} homeColor={homeColor} fg={text} width={menuWidth} edge={edgeWidth} onBack={() => setColorPage(false)} />
+              ) : (
+                <>
+                  {colorSection && <ColorRow section={colorSection} fg={text} dividerColor={color} menuWidth={menuWidth} onPress={() => setColorPage(true)} />}
+                  {children}
+                  {/* Scrolling with the rows, the menu is one list wherever it's cut short (Jay, 2026-12-12: a seat's
+                  menu squeezed between Color and its pinned Manage and Remove showed a sliver of its players). It
+                  lays out as the pinned footer does when there's room: the same divider, insets and height. */}
+                  {showFooter && footerScrolls && (
+                    <>
+                      <MenuDivider color={color} />
+                      {footer}
+                    </>
+                  )}
+                </>
+              )}
+            </FadingScrollView>
+            {/* The footer is pinned below the scrolling rows, the way a dialog's Done sits below its
+            rows: always reachable, with the rows fading out above its divider while there are more
+            below. Not on the color page, which only has the back row and the swatches. */}
+            {pinFooter && (
+              <View style={styles.menuFooter}>
+                <MenuDivider color={color} />
+                {footer}
+              </View>
             )}
-          </FadingScrollView>
-          {/* The footer is pinned below the scrolling rows, the way a dialog's Done sits below its
-          rows: always reachable, with the rows fading out above its divider while there are more
-          below. Not on the color page, which only has the back row and the swatches. */}
-          {pinFooter && (
-            <View style={styles.menuFooter}>
-              <MenuDivider color={color} />
-              {footer}
-            </View>
-          )}
-        </View>
+          </View>
+        </MenuSurfaceFrame>
       </PopoverBody>
     </View>
   )
@@ -532,20 +528,20 @@ export function MenuDivider({ color }: { color: string }) {
 
 // A heading over a group of rows naming what they are (Jay, 2026-12-05: the opponent menu "should have
 // a cpu title" over its levels, and seat 1's menu "a title to match" over its players): @tastic/hud's
-// SectionedDropdown menu title, small bold capitals in the monospace, in the menu's muted text (the
+// SectionedDropdown menu title, small bold capitals in the monospace (or the game's menu surface's own typeface), in the menu's muted text (the
 // Color row caption's), with the game's label lettering laid over them. Lined up with the rows' icons.
-export function MenuHeading({ title, fg }: { title: string; fg: string }) {
+export function MenuHeading({ title, fg, fontFamily = MONO_FONT }: { title: string; fg: string; fontFamily?: string }) {
   const { label: lettering } = useLettering()
   return (
-    <Text style={[styles.heading, { color: fg }, lettering]} numberOfLines={1} accessibilityRole='header'>
+    <Text style={[styles.heading, { color: fg, fontFamily }, lettering]} numberOfLines={1} accessibilityRole='header'>
       {title}
     </Text>
   )
 }
 
 // The grid's width and gaps for a menu `width` wide (see gridLayout).
-function gridStyle(width: number): ViewStyle {
-  const { gap, width: gridWidth } = gridLayout(width)
+function gridStyle(width: number, edge: number): ViewStyle {
+  const { gap, width: gridWidth } = gridLayout(width, edge)
   return { columnGap: gap, rowGap: gap, width: gridWidth }
 }
 
@@ -557,14 +553,14 @@ function gridStyle(width: number): ViewStyle {
 // and disabled, or a swap icon when `allowSwapTaken` lets it be picked. A ProfileColorProvider
 // `renderSwatch` draws each swatch in place of its flat fill (inside the selected one's ring), with
 // the mark's contrast still taken from the swatch's own color.
-function ColorPage({ section, homeColor, fg, width, onBack }: { section: ProfilePickerColorSection; homeColor?: string; fg: string; width: number; onBack: () => void }) {
+function ColorPage({ section, homeColor, fg, width, edge, onBack }: { section: ProfilePickerColorSection; homeColor?: string; fg: string; width: number; edge: number; onBack: () => void }) {
   const { value, onChange, previewValue, swatches = defaultColors, label = 'Color', takenValue, takenValues, allowSwapTaken } = section
   const renderSwatch = useProfileSwatchRenderer()
   const displayFor = previewValue ?? ((hex: string) => hex)
   return (
     <>
       <BackRow label={label} fg={fg} onPress={onBack} />
-      <View style={[styles.swatches, gridStyle(width)]}>
+      <View style={[styles.swatches, gridStyle(width, edge)]}>
         {swatches.map((swatch) => {
           const selected = swatch.value.toLowerCase() === value.toLowerCase()
           const isHomeColor = !!homeColor && swatch.value.toLowerCase() === homeColor.toLowerCase()
@@ -694,7 +690,6 @@ const styles = StyleSheet.create({
   // MenuHeading: hud's menu title (labelMedium, bold, spaced, uppercased), with a fixed line so
   // pickerContentSize counts it exactly, at the Color row caption's muted strength.
   heading: {
-    fontFamily: MONO_FONT,
     fontSize: 12,
     fontWeight: 'bold',
     letterSpacing: 1,

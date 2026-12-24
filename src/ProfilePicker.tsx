@@ -1,12 +1,13 @@
 import { getContrastColor, useAutoPaperTheme } from '@rific/auto-paper'
 import { TouchableRipple } from '@rific/feedback-press'
 import type { PopoverHost } from '@tastic/hud/chrome'
+import { useMenuLook } from '@tastic/hud/chrome'
 import { Fragment, useMemo } from 'react'
 import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native'
 import { Icon, Text } from 'react-native-paper'
 
 import { groupProfiles, hasFavoritesDivider } from './favorites'
-import { IconRow, MenuDivider, MenuHeading, pickerContentSize, PickerMenu, pickerMenuStyles, type ProfilePickerAlignResult, type ProfilePickerColorSection, type ProfilePickerContentSize } from './PickerMenu'
+import { IconRow, MENU_BORDER_WIDTH, MenuDivider, MenuHeading, pickerContentSize, PickerMenu, pickerMenuStyles, type ProfilePickerAlignResult, type ProfilePickerColorSection, type ProfilePickerContentSize } from './PickerMenu'
 import { ProfileChip } from './ProfileChip'
 import { useProfileColorPreview } from './ProfileColorContext'
 import { readableOn } from './readableColor'
@@ -142,11 +143,11 @@ export function ProfilePicker<P extends Profile>({ idPrefix, host, profiles, sel
   const id = `${idPrefix}-profile`
   // A selected row fills with the profile's drawn color, the same one its ProfileChip would show.
   const colorPreview = useProfileColorPreview()
-  const fg = dark ? '#FFFFFF' : '#000000'
+  const { background, fontFamily, text: fg } = useMenuLook({ color, dark, borderWidth: MENU_BORDER_WIDTH })
   // The remove confirm's color (hud's ConfirmDialog `destructive`, auto-paper's danger), as a label on the menu's own
-  // background (PickerMenu's menuBg): as it is on white, a brighter red on black, where #B00020 reads at only 2.9:1.
+  // background (hud's useMenuLook): as it is on white, a brighter red on black, where #B00020 reads at only 2.9:1.
   const { colors } = useAutoPaperTheme()
-  const removeColor = readableOn(colors.danger, dark ? '#000000' : '#FFFFFF')
+  const removeColor = readableOn(colors.danger, background)
 
   const selectedProfile = profiles.find((p) => p.id === selectedId) ?? null
   // The favorites, then everyone else under a divider, each alphabetical - this is the list that sees
@@ -218,7 +219,7 @@ export function ProfilePicker<P extends Profile>({ idPrefix, host, profiles, sel
 
   return (
     <PickerMenu id={id} host={host} color={color} dark={dark} label={selectedProfile?.name ?? guestLabel} caption={caption} chip={colorSection ? { tag: selectedProfile?.tag, icon: selectedProfile ? 'account' : nullIcon } : undefined} colorSection={colorSection} homeColor={selectedProfile?.color} contentSize={contentSize} align={align} alignOverride={alignOverride} triggerStyle={triggerStyle} footer={manageFooter} footerScrolls={!!onRemove}>
-      {heading ? <MenuHeading title={heading} fg={fg} /> : null}
+      {heading ? <MenuHeading title={heading} fg={fg} fontFamily={fontFamily} /> : null}
       <IconRow icon={nullIcon} label={nullLabel} selected={selectedId === null} color={color} fg={fg} onPress={handleSelectGuest} />
 
       {sortedProfiles.map((profile) => {

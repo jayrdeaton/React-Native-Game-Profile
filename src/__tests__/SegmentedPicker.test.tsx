@@ -16,6 +16,7 @@ jest.mock('@rific/auto-paper', () => ({
 }))
 jest.mock('@rific/feedback-press', () => ({ TouchableRipple: jest.fn((props: { children?: unknown }) => props.children ?? null) }))
 jest.mock('@tastic/hud/chrome', () => ({
+  ...jest.requireActual('../__mocks__/hudMenu'),
   MONO_FONT: 'monospace',
   useLettering: jest.fn(() => ({})),
   PopoverBody: jest.fn((props: { visible?: boolean; children?: unknown }) => (props.visible ? (props.children ?? null) : null)),
@@ -296,4 +297,13 @@ it("draws a row's own icon and none of the chip's", async () => {
   await act(async () => show({ section: SECTION({ options }) }))
   expect(sources()).toContain('emoticon-happy-outline')
   expect(sources().filter((source) => source === 'robot')).toHaveLength(1)
+})
+
+it("draws the chip's glyph in the text color, or the one that reads on what the ring puts under it", async () => {
+  const glyph = () => (Icon as unknown as jest.Mock).mock.calls.map(([props]) => props as { source: string; color: string }).findLast(({ source }) => source === 'robot')?.color
+  const picker = (iconColor?: string) => <SegmentedPicker id={ID} host={makeHost(null)} label='1' color='#123456' dark={false} icon='robot' ring={null} iconColor={iconColor} />
+  const { rerender } = render(picker())
+  expect(glyph()).toBe('#000000')
+  rerender(picker('#FFF8EC'))
+  expect(glyph()).toBe('#FFF8EC')
 })

@@ -456,3 +456,13 @@ Jay, 2026-12-13, "Yes, match them": every game's seat menus alike. `ProfilePicke
 
 Jay, in CardTastic's Players menu with CPUs at None: LEVEL is off, but its picked row (Medium) kept a strong fill in the seat's color under text faded to 35%, so it read as picked rather than off. `IconRow` faded only what was inside it (`rowInner`) and `SegmentedPicker`'s segments only their label, while the fill sits on the pressable itself. Now `pickerMenuStyles.rowDisabled` (opacity 0.35) goes on the `TouchableRipple`, fill and all: a picked row that's off is a pale bar faded like the rest of its section, and a disabled segment (the PEOPLE row's 3 or 4 on a small screen) fades the same way. LEVEL keeps its place, so the menu doesn't change height when the CPUs change. Every picker with a disabled row (ProfilePicker's taken profiles, OptionPicker's disabled options) fades the same, as none of them is filled while off except a picked one. Tests: `SegmentedPicker.test.tsx`' "fades a disabled section's picked row whole" and "leaves an enabled section's rows at full strength", and the faded choice's opacity on its pressable; two fail on the old code.
 
+## Menus on a game's own surface (2026-12-23, released in 0.36.0, needs @tastic/hud 0.52.0)
+
+Jay, in TiltTastic, on hud's popovers and dials: "to allow a custom version, would make it look a lot more unified". hud 0.52.0's `MenuSurfaceProvider` holds one, and `PickerMenu`, `OptionPicker`, `ProfilePicker` and `SegmentedPicker` take their box, caret and words from its `useMenuLook`, inside a `MenuSurfaceFrame`. Without a provider it hands back what was written here before.
+
+- **The trigger keeps black or white** (`fg`): it's a pill on the game's own page, not on the menu.
+- **`gridLayout(width, edge)`** takes the surface's edge in place of the 2pt border: up to 5, the color page keeps five swatches across at 220 and four at 180.
+- Remove's red is `readableOn` the surface's background, not black or white.
+- **`SegmentedPicker`'s `iconColor`**: the shell's Players button on a pack's own dial, brown in both themes.
+- The dev dependency and peer floor are hud 0.52.0. auto-paper 0.19.1 and feedback-press 0.15.1 in development.
+- Tests: `src/__mocks__/hudMenu.ts` stands in for hud's hook in the suites that mock `@tastic/hud/chrome` whole; `ProfilePicker.test.tsx` ("on a game's own menu surface"), `SegmentedPicker.test.tsx`.

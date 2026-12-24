@@ -4,10 +4,12 @@ import type { PopoverHost } from '@tastic/hud/chrome'
 import { PopoverBody, useAutoAlign } from '@tastic/hud/chrome'
 import { act, render } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native'
+import { type StyleProp, StyleSheet, type TextStyle, View, type ViewStyle } from 'react-native'
 import { Icon, Text } from 'react-native-paper'
 
+import { MenuSurfaceFrame, setMenuSurface } from '../__mocks__/hudMenu'
 import { IdentityChip } from '../IdentityChip'
+import { gridLayout, PICKER_MENU_MIN_WIDTH } from '../PickerMenu'
 import { ProfileChip } from '../ProfileChip'
 import { ProfileColorProvider, type ProfileSwatchPlace, type ProfileSwatchRenderer } from '../ProfileColorContext'
 import { getProfilePickerContentSize, ProfilePicker, ProfilePickerAlignResult, ProfilePickerColorSection } from '../ProfilePicker'
@@ -38,6 +40,7 @@ jest.mock('@rific/feedback-press', () => ({
 }))
 
 jest.mock('@tastic/hud/chrome', () => ({
+  ...jest.requireActual('../__mocks__/hudMenu'),
   MONO_FONT: 'monospace',
   useLettering: jest.fn(() => ({})),
   PopoverBody: jest.fn((props: { visible?: boolean; children?: unknown }) => (props.visible ? (props.children ?? null) : null)),
@@ -533,8 +536,37 @@ describe('ProfilePicker', () => {
 
     it('sizes and colors the menu box from props and the measured maxHeight', () => {
       renderPicker({ host: makeHost(TRIGGER_ID), color: '#123456', dark: true })
-      expect(menuStyle()).toEqual(expect.arrayContaining([expect.objectContaining({ backgroundColor: '#000000', borderColor: '#123456', width: 220, maxHeight: 400 })]))
+      expect(StyleSheet.flatten(menuStyle())).toMatchObject({ backgroundColor: '#000000', borderColor: '#123456', borderWidth: 2, width: 220, maxHeight: 400 })
     })
+  })
+
+  // hud's MenuSurfaceProvider: TiltTastic's paper in a wooden frame (2026-12-23).
+  describe("on a game's own menu surface", () => {
+    const mode = { background: '#F4E8D3', text: '#332214', muted: '#664E38', edge: '#96693F' }
+    beforeEach(() => setMenuSurface({ Surface: () => null, edgeWidth: 5, fontFamily: 'Paper', light: mode, dark: { ...mode, background: '#35271D', text: '#F5E8D4' } }))
+    afterEach(() => setMenuSurface())
+
+    it('leaves the box to the surface, clear of its edge, with the caret carrying the edge on', () => {
+      renderPicker({ host: makeHost(TRIGGER_ID), color: '#123456', dark: true })
+      expect(MenuSurfaceFrame.mock.calls[0][0]).toMatchObject({ color: '#123456', dark: true })
+      expect(StyleSheet.flatten(menuStyle())).toMatchObject({ backgroundColor: 'transparent', borderColor: 'transparent', borderWidth: 5, width: 220 })
+      expect(mockPopoverBody.mock.calls[0][0]).toMatchObject({ caretColor: '#96693F', caretBorderColor: '#96693F' })
+    })
+
+    it("writes its rows and titles in the surface's own ink and type, and Remove in a red that reads on it", () => {
+      renderPicker({ host: makeHost(TRIGGER_ID), dark: true, selectedId: AMY.id, onRemove: jest.fn() })
+      const typeOf = (text: string) => StyleSheet.flatten(mockText.mock.calls.map(([props]) => props as { children?: unknown; style?: StyleProp<TextStyle> }).findLast(({ children }) => children === text)?.style)
+      expect(typeOf('Players')).toMatchObject({ color: '#F5E8D4', fontFamily: 'Paper' })
+      expect(typeOf('Guest')).toMatchObject({ color: '#F5E8D4' })
+      expect(typeOf('Remove')?.color).toBe(readableOn('#B00020', '#35271D'))
+    })
+  })
+
+  it('keeps five swatches across in a full menu and four in the narrowest, in an edge up to 5 wide', () => {
+    for (const edge of [2, 5]) {
+      expect(gridLayout(220, edge).columns).toBe(5)
+      expect(gridLayout(PICKER_MENU_MIN_WIDTH, edge).columns).toBe(4)
+    }
   })
 
   describe('default placement (no alignOverride)', () => {

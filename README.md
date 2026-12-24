@@ -151,11 +151,15 @@ see its own doc comment for why that component is generic over your own `Profile
   at another size than the pill's 32pt and its glyph at another than 60% of it (the shell's Players button at
   `@tastic/hud`'s dial size beside the dials), the pill growing to hold it, and `chipGap` sets the chip that far
   from the label and caption in place of 8 (the shell's, to sit its ring as far from PLAYERS as hud's dial rows sit
-  a dial from its label). `ring` is drawn over
+  a dial from its label). `iconColor` (0.36.0+) is the glyph's color where the ring puts something under it (a game's own
+  dial, hud's `DialFaceProvider`). `ring` is drawn over
   the chip in place of its plain ring, centered on it and taking no room, so the pill keeps its width (the
   shell's seat ring), and `accessibilityDetail` is said after the label but not shown (the shell's CPU
   level, which its chip shows as the glyph). Its popover is 240 wide. `getSegmentedPickerContentSize(segments?, section?)` is its `{ width, height }`, `segments` the rows
   (only each one's `note` is read).
+- **Every picker's menu is on the game's own surface where it has one** (0.36.0+): `@tastic/hud`'s
+  `MenuSurfaceProvider`, which `@tastic/shell` mounts from a pack's `menuSurface`. Without one they're black or white with a
+  border in `color`, as ever.
 - **`OptionPickerOption.detail`** (0.34.0+): a smaller, fainter line at the row's end, in `OptionPicker` and
   `SegmentedPicker` alike.
 - **`ProfilesManager`**: the roster: a chip and name per profile, the favorites first and everyone else
@@ -664,7 +668,7 @@ None of these are bundled:
 - `@rific/feedback-press` >=0.10.0 (`Button`, `IconButton`, `TouchableRipple`)
 - `@rific/focus-chain` >=0.4.0 (`useFocusChain`)
 - `@rific/toaster` >=0.4.0 (`useToast`)
-- `@tastic/hud` >=0.45.0 (`ConfirmDialog`, `PopoverBody`, `useAutoAlign`, `useLettering`; 0.45.0 for `PopoverBody`'s `shift`, since 0.35.0)
+- `@tastic/hud` >=0.52.0 (`ConfirmDialog`, `PopoverBody`, `useAutoAlign`, `useLettering`, and since 0.36.0 `useMenuLook` and `MenuSurfaceFrame`, new in 0.52.0)
 - `@tastic/core` >=0.1.0 (a peer of `@tastic/hud` itself; never imported here)
 - `expo-modules-core` >=1.0.0, *optional*
 

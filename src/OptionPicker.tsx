@@ -1,8 +1,9 @@
 import type { PopoverHost } from '@tastic/hud/chrome'
+import { useMenuLook } from '@tastic/hud/chrome'
 import { Fragment, useState } from 'react'
 import { type StyleProp, type ViewStyle } from 'react-native'
 
-import { BackRow, IconRow, MenuDivider, MenuHeading, pickerContentSize, PickerMenu, type ProfilePickerAlignResult, type ProfilePickerColorSection, type ProfilePickerContentSize } from './PickerMenu'
+import { BackRow, IconRow, MENU_BORDER_WIDTH, MenuDivider, MenuHeading, pickerContentSize, PickerMenu, type ProfilePickerAlignResult, type ProfilePickerColorSection, type ProfilePickerContentSize } from './PickerMenu'
 import type { Profile } from './types'
 
 export interface OptionPickerOption<T extends string> {
@@ -111,7 +112,7 @@ interface OptionPickerProps<T extends string> {
 // ProfilePicker (picking a swatch stays on the color page). An option with `options` of its own is a
 // group, opening a page of them behind a back row; the dropdown always opens on the top list.
 export function OptionPicker<T extends string>({ id, host, options, value, onChange, color, dark, icon, caption, rowIcon = icon, colorSection, align, alignOverride, triggerStyle }: OptionPickerProps<T>) {
-  const fg = dark ? '#FFFFFF' : '#000000'
+  const { fontFamily, text: fg } = useMenuLook({ color, dark, borderWidth: MENU_BORDER_WIDTH })
   const selected = findOption(options, value)
   const open = host.openId === id
 
@@ -132,7 +133,7 @@ export function OptionPicker<T extends string>({ id, host, options, value, onCha
     list.map((option, index) => (
       <Fragment key={option.value}>
         {hasDividerBefore(option, index) && <MenuDivider color={color} />}
-        {option.heading && <MenuHeading title={option.heading} fg={fg} />}
+        {option.heading && <MenuHeading title={option.heading} fg={fg} fontFamily={fontFamily} />}
         {option.options ? <IconRow icon={option.icon ?? rowIcon} iconColor={option.color} label={option.label} selected={!!findOption(option.options, value)} color={color} fg={fg} trailing='chevron-right' onPress={() => setGroupValue(option.value)} /> : <IconRow icon={option.icon ?? rowIcon} iconColor={option.color} profile={option.profile} label={option.label} selected={option.value === value} color={color} fg={fg} disabled={option.disabled} onPress={() => handleSelect(option)} />}
       </Fragment>
     ))
