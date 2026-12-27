@@ -37,6 +37,7 @@ describe('resolveInitialProfiles - shared store available', () => {
     jest.resetModules()
     jest.doMock('../sharedProfileStore', () => ({
       isSharedProfileStoreAvailable: true,
+      readDeletedProfiles: jest.fn().mockResolvedValue([]),
       readSharedProfiles: jest.fn().mockResolvedValue([]),
       saveSharedProfiles
     }))
@@ -45,11 +46,28 @@ describe('resolveInitialProfiles - shared store available', () => {
     expect(saveSharedProfiles).toHaveBeenCalledWith(GROUP_ID, [ALICE])
   })
 
+  it('never seeds a profile deleted in another app: deleting the last one leaves an empty roster', async () => {
+    const saveSharedProfiles = jest.fn().mockResolvedValue(undefined)
+    jest.resetModules()
+    jest.doMock('../sharedProfileStore', () => ({
+      isSharedProfileStoreAvailable: true,
+      readDeletedProfiles: jest.fn().mockResolvedValue([ALICE.id]),
+      readSharedProfiles: jest.fn().mockResolvedValue([]),
+      saveSharedProfiles
+    }))
+    const { resolveInitialProfiles } = require('../redux/resolveInitialProfiles')
+    await expect(resolveInitialProfiles(GROUP_ID, [ALICE])).resolves.toEqual([])
+    expect(saveSharedProfiles).not.toHaveBeenCalled()
+    await expect(resolveInitialProfiles(GROUP_ID, [ALICE, BOB])).resolves.toEqual([BOB])
+    expect(saveSharedProfiles).toHaveBeenCalledWith(GROUP_ID, [BOB])
+  })
+
   it('returns an empty roster when both shared and local are empty, without seeding', async () => {
     const saveSharedProfiles = jest.fn()
     jest.resetModules()
     jest.doMock('../sharedProfileStore', () => ({
       isSharedProfileStoreAvailable: true,
+      readDeletedProfiles: jest.fn().mockResolvedValue([]),
       readSharedProfiles: jest.fn().mockResolvedValue([]),
       saveSharedProfiles
     }))
@@ -63,6 +81,7 @@ describe('resolveInitialProfiles - shared store available', () => {
     jest.resetModules()
     jest.doMock('../sharedProfileStore', () => ({
       isSharedProfileStoreAvailable: true,
+      readDeletedProfiles: jest.fn().mockResolvedValue([]),
       readSharedProfiles: jest.fn().mockResolvedValue([BOB]),
       saveSharedProfiles
     }))
@@ -76,6 +95,7 @@ describe('resolveInitialProfiles - shared store available', () => {
     jest.resetModules()
     jest.doMock('../sharedProfileStore', () => ({
       isSharedProfileStoreAvailable: true,
+      readDeletedProfiles: jest.fn().mockResolvedValue([]),
       readSharedProfiles: jest.fn().mockResolvedValue(null),
       saveSharedProfiles
     }))
@@ -88,6 +108,7 @@ describe('resolveInitialProfiles - shared store available', () => {
     jest.resetModules()
     jest.doMock('../sharedProfileStore', () => ({
       isSharedProfileStoreAvailable: true,
+      readDeletedProfiles: jest.fn().mockResolvedValue([]),
       readSharedProfiles: jest.fn().mockResolvedValue([]),
       saveSharedProfiles: jest.fn().mockRejectedValue(new Error('write failed'))
     }))

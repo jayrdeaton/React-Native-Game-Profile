@@ -17,5 +17,5 @@ export { createSeatColorsSlice, type ProfileColorPick, profileSeatColor, type Se
 export { useSharedProfilesSync, type UseSharedProfilesSyncOptions, type UseSharedProfilesSyncResult } from './redux/useSharedProfilesSync'
 export { avoidSeatColorClash } from './seatColorClash'
 export { getSegmentedPickerContentSize, type PickerSection, type PickerSegments, SegmentedPicker } from './SegmentedPicker'
-export { isSharedProfileStoreAvailable, readSharedProfiles, saveSharedProfiles, subscribeSharedProfiles } from './sharedProfileStore'
+export { isSharedProfileStoreAvailable, readDeletedProfiles, readSharedProfiles, recordDeletedProfile, saveSharedProfiles, subscribeSharedProfiles } from './sharedProfileStore'
 export type { Profile } from './types'

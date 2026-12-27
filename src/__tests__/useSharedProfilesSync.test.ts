@@ -6,7 +6,9 @@ import { Profile } from '../types'
 
 jest.mock('../sharedProfileStore', () => ({
   isSharedProfileStoreAvailable: true,
+  readDeletedProfiles: jest.fn(async () => []),
   readSharedProfiles: jest.fn(),
+  recordDeletedProfile: jest.fn(async () => undefined),
   saveSharedProfiles: jest.fn(),
   subscribeSharedProfiles: jest.fn(() => jest.fn())
 }))
@@ -22,11 +24,13 @@ jest.mock('../sharedProfileStore', () => ({
 // useSharedProfilesSync.ts's own already-imported `isSharedProfileStoreAvailable` reads.
 const mockedStore = jest.requireMock('../sharedProfileStore') as {
   isSharedProfileStoreAvailable: boolean
+  readDeletedProfiles: jest.Mock
   readSharedProfiles: jest.Mock
+  recordDeletedProfile: jest.Mock
   saveSharedProfiles: jest.Mock
   subscribeSharedProfiles: jest.Mock
 }
-const { readSharedProfiles, saveSharedProfiles, subscribeSharedProfiles } = mockedStore
+const { readDeletedProfiles, readSharedProfiles, recordDeletedProfile, saveSharedProfiles, subscribeSharedProfiles } = mockedStore
 
 // The listener the hook last handed subscribeSharedProfiles (the web's storage event).
 const deliverRemoteSave = (profiles: Profile[]) => act(() => (subscribeSharedProfiles.mock.calls[subscribeSharedProfiles.mock.calls.length - 1][1] as (p: Profile[]) => void)(profiles))
@@ -40,7 +44,7 @@ function fireAppStateChange(nextState: string) {
   const handler = mockAddEventListener.mock.calls[mockAddEventListener.mock.calls.length - 1][1] as (state: string) => void
   return act(async () => {
     handler(nextState)
-    await Promise.resolve()
+    await new Promise((resolve) => setTimeout(resolve, 0))
   })
 }
 
@@ -198,6 +202,48 @@ describe('useSharedProfilesSync - another tab or game saving the roster (web)', 
       resolveWrite()
       await Promise.resolve()
     })
+  })
+})
+
+describe('useSharedProfilesSync - a profile deleted in an app of the group', () => {
+  it('records the id before saving the roster without it', async () => {
+    let recorded: () => void = () => {}
+    recordDeletedProfile.mockReturnValueOnce(new Promise<void>((resolve) => (recorded = resolve)))
+    saveSharedProfiles.mockResolvedValue(undefined)
+    const { result } = renderHook(() => useSharedProfilesSync({ groupId: GROUP_ID, onRemoteChange: jest.fn() }))
+    act(() => result.current.syncToShared([], ALICE.id))
+    expect(recordDeletedProfile).toHaveBeenCalledWith(GROUP_ID, ALICE.id)
+    expect(saveSharedProfiles).not.toHaveBeenCalled()
+    await act(async () => recorded())
+    expect(saveSharedProfiles).toHaveBeenCalledWith(GROUP_ID, [])
+  })
+
+  it('hands over the deleted ids on a return to the foreground, even when the roster cannot be read', async () => {
+    readSharedProfiles.mockResolvedValue(null)
+    readDeletedProfiles.mockResolvedValueOnce([ALICE.id])
+    const onDeleted = jest.fn()
+    const onRemoteChange = jest.fn()
+    renderHook(() => useSharedProfilesSync({ groupId: GROUP_ID, onDeleted, onRemoteChange }))
+    await fireAppStateChange('active')
+    expect(onDeleted).toHaveBeenCalledWith([ALICE.id])
+    expect(onRemoteChange).not.toHaveBeenCalled()
+  })
+
+  it('hands them over when another tab saves the roster', async () => {
+    readDeletedProfiles.mockResolvedValueOnce([ALICE.id])
+    const onDeleted = jest.fn()
+    renderHook(() => useSharedProfilesSync({ groupId: GROUP_ID, onDeleted, onRemoteChange: jest.fn() }))
+    deliverRemoteSave([])
+    await act(async () => {})
+    expect(onDeleted).toHaveBeenCalledWith([ALICE.id])
+  })
+
+  it('says nothing for a profile that is only missing from the roster', async () => {
+    readSharedProfiles.mockResolvedValue([])
+    const onDeleted = jest.fn()
+    renderHook(() => useSharedProfilesSync({ groupId: GROUP_ID, onDeleted, onRemoteChange: jest.fn() }))
+    await fireAppStateChange('active')
+    expect(onDeleted).not.toHaveBeenCalled()
   })
 })
 

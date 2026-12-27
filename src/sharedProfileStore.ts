@@ -23,6 +23,8 @@ try {
 }
 
 const PROFILES_KEY = 'sharedProfiles'
+// The ids of the profiles deleted in any app of the group, as a JSON array (see recordDeletedProfile).
+const DELETED_KEY = 'deletedProfiles'
 
 // The App Group's suite and key, flattened into one localStorage key: `<groupId>:sharedProfiles`.
 const webKey = (groupId: string, key: string) => `${groupId}:${key}`
@@ -36,7 +38,8 @@ const webKey = (groupId: string, key: string) => `${groupId}:${key}`
 // missing, the next read comes back [] and the app is handed that as its roster). So it writes and
 // removes a probe once, at load. After a write that fails anyway (the storage quota), reads fail
 // until a write succeeds again, so an older roster still in storage can't undo a change the app
-// has already made locally.
+// has already made locally. Each key has its own latch: recording a deletion says nothing about the
+// roster's last write.
 const createWebStore = (): { store: NativeTasticProfile; storage: Storage } | null => {
   if (Platform.OS !== 'web') return null
   try {
@@ -45,20 +48,20 @@ const createWebStore = (): { store: NativeTasticProfile; storage: Storage } | nu
     const probe = webKey('@tastic/profile', 'probe')
     storage.setItem(probe, '1')
     storage.removeItem(probe)
-    let lastWriteFailed = false
+    const failedWrites = new Set<string>()
     return {
       storage,
       store: {
         getSharedJSON: async (groupId, key) => {
-          if (lastWriteFailed) throw new Error('The last write to the shared roster failed')
+          if (failedWrites.has(webKey(groupId, key))) throw new Error('The last write to the shared roster failed')
           return storage.getItem(webKey(groupId, key))
         },
         setSharedJSON: async (groupId, key, value) => {
           try {
             storage.setItem(webKey(groupId, key), value)
-            lastWriteFailed = false
+            failedWrites.delete(webKey(groupId, key))
           } catch (error) {
-            lastWriteFailed = true
+            failedWrites.add(webKey(groupId, key))
             throw error
           }
         }
@@ -142,18 +145,57 @@ async function unreadableEntries(groupId: string, profiles: Profile[]): Promise<
   }
 }
 
+const parseIds = (json: string | null): string[] => {
+  if (!json) return []
+  try {
+    const parsed: unknown = JSON.parse(json)
+    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string' && id !== '') : []
+  } catch {
+    return []
+  }
+}
+
+// The ids of every profile deleted in any app of the group, oldest first. An app forgets what it keeps
+// for a profile (stats, unlocks, settings) only when its id is in here, never because the profile is
+// missing from the roster: an empty or half-read roster is missing profiles nobody deleted. Resolves
+// to [] when nothing was deleted, the store is unavailable, or the list can't be read (the next read
+// catches up). Never throws. An id is never reused (createProfileRecord), so one in here stays.
+export async function readDeletedProfiles(groupId: string): Promise<string[]> {
+  if (!native) return []
+  try {
+    return parseIds(await native.getSharedJSON(groupId, DELETED_KEY))
+  } catch {
+    return []
+  }
+}
+
+// Adds a profile's id to the group's deleted ones. Call it before saving the roster without the
+// profile (useSharedProfilesSync's syncToShared does both), so no app can see the profile gone before
+// it can see why. A list that can't be read is left as it is, rather than replaced by this id alone.
+export async function recordDeletedProfile(groupId: string, id: string): Promise<void> {
+  if (!native) return
+  try {
+    const ids = parseIds(await native.getSharedJSON(groupId, DELETED_KEY))
+    if (!ids.includes(id)) await native.setSharedJSON(groupId, DELETED_KEY, JSON.stringify([...ids, id]))
+  } catch {
+    // Best-effort, as saveSharedProfiles is.
+  }
+}
+
 // Overwrites the entire shared roster - same whole-blob-write discipline a host app's own
 // AsyncStorage-backed profile store already uses, not an incremental per-profile update - except
 // for the stored entries this version can't read, which it keeps (see unreadableEntries), after
 // `profiles`. A write failure (store unavailable, or some other native error) is swallowed rather
 // than thrown: the caller's own local state is already the source of truth for what just changed,
 // and this is a best-effort mirror of it, not the other way around. A failed read before it writes
-// `profiles` alone, as every save did before entries were kept.
+// `profiles` alone, as every save did before entries were kept. A deleted profile (readDeletedProfiles)
+// is never written: an app that hasn't caught up with the deletion yet would bring it back.
 export async function saveSharedProfiles(groupId: string, profiles: Profile[]): Promise<void> {
   if (!native) return
   try {
     const kept = await unreadableEntries(groupId, profiles)
-    await native.setSharedJSON(groupId, PROFILES_KEY, JSON.stringify([...profiles, ...kept]))
+    const deleted = new Set(await readDeletedProfiles(groupId))
+    await native.setSharedJSON(groupId, PROFILES_KEY, JSON.stringify([...profiles, ...kept].filter((entry) => !(hasId(entry) && deleted.has(entry.id)))))
   } catch {
     // Best-effort - see doc comment above.
   }

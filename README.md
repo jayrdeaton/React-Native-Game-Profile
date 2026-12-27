@@ -222,7 +222,7 @@ see its own doc comment for why that component is generic over your own `Profile
   theme-derived background/foreground and a back button (see "Routed screens" below). Takes
   `profiles`, `onEdit` and `onBack`, plus optional `fg`, `bg`, `titleVariant` and `maxContentWidth`
   (`ProfilesScreenProps`).
-- **`readSharedProfiles` / `saveSharedProfiles` / `subscribeSharedProfiles` / `isSharedProfileStoreAvailable`**: an *optional*
+- **`readSharedProfiles` / `saveSharedProfiles` / `readDeletedProfiles` / `recordDeletedProfile` / `subscribeSharedProfiles` / `isSharedProfileStoreAvailable`**: an *optional*
   cross-app roster, shared between multiple apps of yours via a native iOS App Group (same Apple
   Developer Team, same `"com.apple.security.application-groups"` entitlement value on every
   participating app). This only ever carries the base `Profile` shape above - a host app's own
@@ -253,6 +253,14 @@ see its own doc comment for why that component is generic over your own `Profile
   in it is invalid). Never treat that `null` as an empty roster: an app that replaces its roster
   with `[]` and then saves deletes every profile from the shared store, for every app in the group.
   (`loadSharedProfiles`, which flattened a failed read to `[]`, was removed after 0.18.0.)
+
+  A deleted profile is recorded beside the roster, by id: `recordDeletedProfile(groupId, id)` before
+  saving the roster without it (`useSharedProfilesSync`'s `syncToShared(next, id)` does both), and
+  `readDeletedProfiles(groupId)` for every id deleted in any app of the group (`[]` when there are
+  none, or the list can't be read). Forget what your app keeps for a profile (stats, unlocks,
+  settings) only when its id is in that list, never because the profile is missing from the roster.
+  `saveSharedProfiles` never writes a recorded profile again, so an app that hasn't caught up can't
+  bring one back.
 
   Backed by a small native Expo Module (`ios/TasticProfileModule.swift`) wrapping
   `UserDefaults(suiteName:)` on iOS (see `expo-module.config.json`'s `"apple"`-only platform list),
@@ -399,13 +407,17 @@ so a host app plugs the reducer(s) into whatever store it already has:
   delete, so this stays a self-contained reducer rather than new cross-slice wiring.
 - **`resolveInitialProfiles(groupId, localFallback)`**: the one-time initial-load decision: shared
   store unavailable → `localFallback` verbatim; shared roster unreadable → `localFallback`, writing
-  nothing; shared store empty → seed it from `localFallback`; otherwise the shared roster always
+  nothing; shared store empty → seed it from `localFallback`, minus any profile deleted in another
+  app; otherwise the shared roster always
   wins over a possibly-stale local snapshot.
-- **`useSharedProfilesSync({ groupId, onRemoteChange })`**: keeps a Redux-backed roster in sync for
+- **`useSharedProfilesSync({ groupId, onRemoteChange, onDeleted? })`**: keeps a Redux-backed roster in sync for
   the rest of the app's lifetime: call the returned `syncToShared(next)` right after a local roster
   change to mirror it out, and `onRemoteChange` fires with a freshly-loaded roster whenever the app
   returns to the foreground (skipped while a `syncToShared` write is still in flight, so a remote
-  refresh can't clobber a write that hasn't landed yet, and skipped when the read fails).
+  refresh can't clobber a write that hasn't landed yet, and skipped when the read fails). Deleting a
+  profile, call `syncToShared(next, id)`, which records the deletion first. `onDeleted(ids)` is called
+  on the same occasions as `onRemoteChange` with every id deleted so far, when there are any, so make
+  forgetting a profile safe to repeat; at launch, read them with `readDeletedProfiles`.
 - **`createProfileSelectionSlice<TSeat>(namespace, defaultState, mountKey?)`**: a factory for the *other*
   per-seat piece of state: which profile id each seat currently has selected (parallel to
   `createProfileExtensionSlice` above, but keyed by seat instead of by profile id). Returns a

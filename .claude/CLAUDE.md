@@ -101,7 +101,7 @@ From `src/index.ts`:
 - `EditProfileScreen`, `EditProfileScreenProps`, `EditProfileScreenHandle`, `NEW_PROFILE_ID`, `ProfileEditPatch` - one profile's screen for a game's route (see "The Edit Profile screen" below). `EditProfileScreenHandle.commitPendingEdit()` saves the draft now, for a router that keeps a screen it has left mounted (expo-router unmounts it, so the unmount save covers it there; checked on the web). `ProfileEditPatch` (`name`/`color`/`tag`) is the shape `onCreate`/`onSave` take (exported from `ProfilesManager.tsx` from the `ProfilesScreen` extraction until 2026-11-20).
 - `ProfilesScreen`, `ProfilesScreenProps` - routed roster screen shell wrapping `ProfilesManager` (`profiles`, `onEdit`, `onBack`, `fg?`, `bg?`, `titleVariant?`, `maxContentWidth?`; see "Profiles screen extraction (2026-09-18)" below for what it owns and why); stays props-in/callbacks-out like `ProfilesManager` itself, never calling a host's own `useProfiles()`/`useGameStats()`-shaped hooks internally, since those hooks' shapes are genuinely per-app
 - `isValidProfile`, `isValidTag`, `MAX_PROFILE_NAME_LENGTH`, `MAX_TAG_LENGTH` - validation
-- `isSharedProfileStoreAvailable`, `readSharedProfiles`, `saveSharedProfiles`, `subscribeSharedProfiles` - optional shared store: the native App Group on iOS, localStorage on the web (`readSharedProfiles` resolves to `null` on a failed read; `subscribeSharedProfiles` is web-only, a no-op elsewhere)
+- `isSharedProfileStoreAvailable`, `readDeletedProfiles`, `readSharedProfiles`, `recordDeletedProfile`, `saveSharedProfiles`, `subscribeSharedProfiles` - optional shared store: the native App Group on iOS, localStorage on the web (`readSharedProfiles` resolves to `null` on a failed read; `subscribeSharedProfiles` is web-only, a no-op elsewhere)
 - `profilesActions`, `profilesReducer`, `createProfileRecord`, `CreateProfileInput`, `UpdateProfilePayload` - base roster as a Redux reducer (add/update/remove/setAll) plus a helper to mint a new `Profile`
 - `createProfileExtensionSlice`, `ProfileExtensionActions`, `ProfileExtensionSlice`, `ProfileExtensionState`, `SetProfileExtensionPayload` - factory for a host app's own namespaced per-profile-id extension slice
 - `resolveInitialProfiles` - one-time initial-roster resolution against the shared store
@@ -466,3 +466,13 @@ Jay, in TiltTastic, on hud's popovers and dials: "to allow a custom version, wou
 - **`SegmentedPicker`'s `iconColor`**: the shell's Players button on a pack's own dial, brown in both themes.
 - The dev dependency and peer floor are hud 0.52.0. auto-paper 0.19.1 and feedback-press 0.15.1 in development.
 - Tests: `src/__mocks__/hudMenu.ts` stands in for hud's hook in the suites that mock `@tastic/hud/chrome` whole; `ProfilePicker.test.tsx` ("on a game's own menu surface"), `SegmentedPicker.test.tsx`.
+
+## Deleted profiles are recorded (2026-12-27, unreleased)
+
+Jay, 2026-12-27: a deleted profile takes its stats and unlocks with it in every app, and one deleted in another game is forgotten only on an explicit record, never because it's missing (a missing or empty roster reads as `[]`, and an entry this version can't read is dropped).
+
+- **The record:** the group's `deletedProfiles` key beside `sharedProfiles`, a JSON array of ids, through the same native calls (nothing native changed) and `localStorage` on the web. Ids are never reused, so nothing is ever taken off it. `recordDeletedProfile` goes before the roster's save (`syncToShared(next, deletedId)`).
+- **Nothing brings one back:** `saveSharedProfiles` drops recorded ids from what it writes, and `resolveInitialProfiles` from the roster it seeds. Deleting the last profile leaves an empty roster, which used to be seeded back by the next app launched.
+- **The web's failed-write latch is per key now,** or recording a deletion would have lifted the roster's.
+- **Reading it is the app's:** `onDeleted` on `useSharedProfilesSync`, and `readDeletedProfiles` at launch. `@tastic/shell` does both; HexFleet has its own roster provider and doesn't yet.
+- **Android** has no shared store, so a deletion there stays in its own app, as rosters do.

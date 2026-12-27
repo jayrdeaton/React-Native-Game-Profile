@@ -1,4 +1,4 @@
-import { isSharedProfileStoreAvailable, readSharedProfiles, saveSharedProfiles } from '../sharedProfileStore'
+import { isSharedProfileStoreAvailable, readDeletedProfiles, readSharedProfiles, saveSharedProfiles } from '../sharedProfileStore'
 import { Profile } from '../types'
 
 // Resolves the roster an app should start with, given whatever it already had saved in its own
@@ -16,7 +16,9 @@ import { Profile } from '../types'
 // - Shared store available, and genuinely empty: either a first launch, or the first time THIS
 //   app has synced since the App Group entitlement was added - seed it from `localFallback` (so
 //   an upgrading user's own profiles don't just vanish), and mirror that seed to the shared store
-//   (fire-and-forget; a failed seed write just means the next successful write catches up).
+//   (fire-and-forget; a failed seed write just means the next successful write catches up). Minus any
+//   profile deleted in another app (readDeletedProfiles): deleting the last one leaves an empty
+//   roster too, and seeding would bring it back.
 // - Shared store available and non-empty: shared always wins over a stale local snapshot, never
 //   merged with it - avoids resurrecting a profile that was deleted from another app.
 export async function resolveInitialProfiles(groupId: string, localFallback: Profile[]): Promise<Profile[]> {
@@ -24,8 +26,10 @@ export async function resolveInitialProfiles(groupId: string, localFallback: Pro
   const shared = await readSharedProfiles(groupId)
   if (shared === null) return localFallback
   if (shared.length === 0 && localFallback.length > 0) {
-    saveSharedProfiles(groupId, localFallback).catch(() => {})
-    return localFallback
+    const deleted = new Set(await readDeletedProfiles(groupId))
+    const seed = localFallback.filter((profile) => !deleted.has(profile.id))
+    if (seed.length > 0) saveSharedProfiles(groupId, seed).catch(() => {})
+    return seed
   }
   return shared
 }

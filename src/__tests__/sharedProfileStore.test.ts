@@ -306,6 +306,56 @@ describe('sharedProfileStore - web', () => {
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null')).toEqual([OTHER_VALID_PROFILE, NEWER_APP_PROFILE])
   })
 
+  describe('deleted profiles', () => {
+    const DELETED_KEY = `${GROUP_ID}:deletedProfiles`
+
+    it('keeps the ids beside the roster, each once, for every app on the origin', async () => {
+      const store = loadWebStore()
+      await expect(store.readDeletedProfiles(GROUP_ID)).resolves.toEqual([])
+      await store.recordDeletedProfile(GROUP_ID, 'profile-1')
+      await store.recordDeletedProfile(GROUP_ID, 'profile-2')
+      await store.recordDeletedProfile(GROUP_ID, 'profile-1')
+      expect(JSON.parse(localStorage.getItem(DELETED_KEY) ?? 'null')).toEqual(['profile-1', 'profile-2'])
+      await expect(loadWebStore().readDeletedProfiles(GROUP_ID)).resolves.toEqual(['profile-1', 'profile-2'])
+    })
+
+    it('reads a list that is not one as none', async () => {
+      const store = loadWebStore()
+      localStorage.setItem(DELETED_KEY, '{not json')
+      await expect(store.readDeletedProfiles(GROUP_ID)).resolves.toEqual([])
+      localStorage.setItem(DELETED_KEY, JSON.stringify(['profile-1', 3, '', null]))
+      await expect(store.readDeletedProfiles(GROUP_ID)).resolves.toEqual(['profile-1'])
+    })
+
+    it('never saves a deleted profile again, from an app that still has it or as an entry it cannot read', async () => {
+      const store = loadWebStore()
+      localStorage.setItem(STORAGE_KEY, JSON.stringify([NEWER_APP_PROFILE]))
+      await store.recordDeletedProfile(GROUP_ID, VALID_PROFILE.id)
+      await store.recordDeletedProfile(GROUP_ID, NEWER_APP_PROFILE.id)
+      await store.saveSharedProfiles(GROUP_ID, [VALID_PROFILE, OTHER_VALID_PROFILE])
+      await expect(store.readSharedProfiles(GROUP_ID)).resolves.toEqual([OTHER_VALID_PROFILE])
+    })
+
+    it("leaves the roster's failed-write latch alone", async () => {
+      const store = loadWebStore()
+      const setItem = jest.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(() => {
+        throw new Error('QuotaExceededError')
+      })
+      await store.saveSharedProfiles(GROUP_ID, [VALID_PROFILE])
+      await store.recordDeletedProfile(GROUP_ID, 'profile-2')
+      await expect(store.readDeletedProfiles(GROUP_ID)).resolves.toEqual(['profile-2'])
+      await expect(store.readSharedProfiles(GROUP_ID)).resolves.toBeNull()
+      setItem.mockRestore()
+    })
+
+    it('does nothing where the store is unavailable', async () => {
+      const store = loadWebStore('ios')
+      await expect(store.recordDeletedProfile(GROUP_ID, 'profile-1')).resolves.toBeUndefined()
+      await expect(store.readDeletedProfiles(GROUP_ID)).resolves.toEqual([])
+      expect(localStorage.getItem(DELETED_KEY)).toBeNull()
+    })
+  })
+
   describe('subscribeSharedProfiles', () => {
     const storageEvent = (init: StorageEventInit) => window.dispatchEvent(new StorageEvent('storage', { storageArea: localStorage, ...init }))
 
