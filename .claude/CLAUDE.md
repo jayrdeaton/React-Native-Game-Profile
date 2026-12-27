@@ -467,7 +467,7 @@ Jay, in TiltTastic, on hud's popovers and dials: "to allow a custom version, wou
 - The dev dependency and peer floor are hud 0.52.0. auto-paper 0.19.1 and feedback-press 0.15.1 in development.
 - Tests: `src/__mocks__/hudMenu.ts` stands in for hud's hook in the suites that mock `@tastic/hud/chrome` whole; `ProfilePicker.test.tsx` ("on a game's own menu surface"), `SegmentedPicker.test.tsx`.
 
-## Deleted profiles are recorded (2026-12-27, unreleased)
+## Deleted profiles are recorded (2026-12-27, released in 0.37.0)
 
 Jay, 2026-12-27: a deleted profile takes its stats and unlocks with it in every app, and one deleted in another game is forgotten only on an explicit record, never because it's missing (a missing or empty roster reads as `[]`, and an entry this version can't read is dropped).
 
