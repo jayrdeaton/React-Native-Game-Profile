@@ -536,7 +536,7 @@ describe('ProfilePicker', () => {
 
     it('sizes and colors the menu box from props and the measured maxHeight', () => {
       renderPicker({ host: makeHost(TRIGGER_ID), color: '#123456', dark: true })
-      expect(StyleSheet.flatten(menuStyle())).toMatchObject({ backgroundColor: '#000000', borderColor: '#123456', borderWidth: 2, width: 220, maxHeight: 400 })
+      expect(StyleSheet.flatten(menuStyle() as StyleProp<ViewStyle>)).toMatchObject({ backgroundColor: '#000000', borderColor: '#123456', borderWidth: 2, width: 220, maxHeight: 400 })
     })
   })
 
@@ -549,7 +549,7 @@ describe('ProfilePicker', () => {
     it('leaves the box to the surface, clear of its edge, with the caret carrying the edge on', () => {
       renderPicker({ host: makeHost(TRIGGER_ID), color: '#123456', dark: true })
       expect(MenuSurfaceFrame.mock.calls[0][0]).toMatchObject({ color: '#123456', dark: true })
-      expect(StyleSheet.flatten(menuStyle())).toMatchObject({ backgroundColor: 'transparent', borderColor: 'transparent', borderWidth: 5, width: 220 })
+      expect(StyleSheet.flatten(menuStyle() as StyleProp<ViewStyle>)).toMatchObject({ backgroundColor: 'transparent', borderColor: 'transparent', borderWidth: 5, width: 220 })
       expect(mockPopoverBody.mock.calls[0][0]).toMatchObject({ caretColor: '#96693F', caretBorderColor: '#96693F' })
     })
 

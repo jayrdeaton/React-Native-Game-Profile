@@ -87,11 +87,11 @@ it('draws the segments under their heading and the rows under theirs, each row w
 it('fills only the picked choice, as a picked row is filled, with no outline or lines between them', async () => {
   await act(async () => show())
   const style = (label: string) => StyleSheet.flatten(pressable(label)?.style)
-  expect(style('1 CPU').backgroundColor).toBe('#123456')
-  expect(style('1 CPU').borderRadius).toBe((StyleSheet.flatten(row('Easy')?.style) as ViewStyle).borderRadius)
+  expect(style('1 CPU')?.backgroundColor).toBe('#123456')
+  expect(style('1 CPU')?.borderRadius).toBe((StyleSheet.flatten(row('Easy')?.style) as ViewStyle).borderRadius)
   for (const label of ['None', '2 CPUs']) {
-    expect(style(label).backgroundColor).toBeUndefined()
-    expect(style(label).borderLeftWidth).toBeUndefined()
+    expect(style(label)?.backgroundColor).toBeUndefined()
+    expect(style(label)?.borderLeftWidth).toBeUndefined()
   }
 })
 
@@ -253,13 +253,13 @@ describe('the chip', () => {
     render(<SegmentedPicker id={ID} host={makeHost(null)} segments={[SEGMENTS()]} label='1' caption='Players' sizingLabels={[]} color='#123456' dark icon='account-multiple' />)
     expect(chipStyle()).toMatchObject({ width: 32, height: 32 })
     expect(glyph().size).toBeCloseTo(19.2)
-    expect(StyleSheet.flatten(pressable('PLAYERS, 1')!.style).borderRadius).toBe(22)
+    expect(StyleSheet.flatten(pressable('PLAYERS, 1')!.style)?.borderRadius).toBe(22)
 
     render(<SegmentedPicker id={ID} host={makeHost(null)} segments={[SEGMENTS()]} label='1' caption='Players' sizingLabels={[]} color='#123456' dark icon='account-multiple' chipSize={44} iconSize={22} />)
     expect(chipStyle()).toMatchObject({ width: 44, height: 44, borderRadius: 22 })
     expect(glyph().size).toBe(22)
     // The pill grows to hold it, padded and rounded the same
-    expect(StyleSheet.flatten(pressable('PLAYERS, 1')!.style).borderRadius).toBe(28)
+    expect(StyleSheet.flatten(pressable('PLAYERS, 1')!.style)?.borderRadius).toBe(28)
   })
 
   // Jay, 2026-12-12, "the padding here is not the same": the shell sets its ring as far from PLAYERS as hud's dial rows
@@ -268,7 +268,7 @@ describe('the chip', () => {
     const rowGap = () => {
       const views = (View as unknown as jest.Mock).mock.calls.map((call) => call[0] as Props)
       const row = views.findLast((props) => Array.isArray(props.children) && props.children.some((child) => !!child && typeof child === 'object' && StyleSheet.flatten((child as { props: Props }).props?.style)?.borderWidth === 2))!
-      return StyleSheet.flatten(row.style).gap as number
+      return StyleSheet.flatten(row.style)?.gap as number
     }
     render(<SegmentedPicker id={ID} host={makeHost(null)} segments={[SEGMENTS()]} label='1' caption='Players' sizingLabels={[]} color='#123456' dark icon='account-multiple' />)
     expect(rowGap()).toBe(8)
