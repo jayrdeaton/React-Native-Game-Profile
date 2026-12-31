@@ -171,6 +171,10 @@ function lastBackArrow(): any {
   return findLastProps(mockIconButton, (props) => props.accessibilityLabel === 'Back')
 }
 
+function lastDone(): any {
+  return findLastProps(mockIconButton, (props) => props.accessibilityLabel === 'Done')
+}
+
 function lastConfirmProps(): any {
   return (ConfirmDialog as jest.Mock).mock.lastCall![0]
 }
@@ -233,7 +237,7 @@ describe('EditProfileScreen: opening', () => {
     expect(NEW_PROFILE_ID).toBe('new')
     expect(lastTitle()).toBe('New Profile')
     expect(lastBackArrow()).toMatchObject({ icon: 'arrow-left', size: 24 })
-    expect(lastButton('Done')).toMatchObject({ mode: 'text', textColor: PRIMARY_COLOR })
+    expect(lastDone()).toMatchObject({ icon: 'check', size: 24 })
     expect(lastTextInputProps('Name')).toMatchObject({ value: '', autoFocus: true })
     expect(lastTextInputProps('Tag').value).toBe('')
     expect(lastButton('Delete Profile')).toBeUndefined()
@@ -321,14 +325,14 @@ describe('EditProfileScreen: Favorite', () => {
     expect(row().accessibilityState.checked).toBe(true)
     expect(findLastProps(mockIcon, (props) => props.source === 'star')).toBeDefined()
 
-    act(() => lastButton('Done').onPress())
+    act(() => lastDone().onPress())
     expect(onCreate).toHaveBeenCalledWith({ name: 'Kid', color: DEFAULT_COLOR, tag: 'K', favorite: true })
   })
 
   it('is saved on its own, both ways, and not at all when pressed back to what it was', () => {
     const first = renderScreen({ profileId: 'a' })
     act(() => row().onPress())
-    act(() => lastButton('Done').onPress())
+    act(() => lastDone().onPress())
     expect(first.onSave).toHaveBeenCalledWith('a', { name: 'Alice', color: '#111111', tag: '', favorite: true })
     first.unmount()
 
@@ -336,21 +340,21 @@ describe('EditProfileScreen: Favorite', () => {
     const second = renderScreen({ profileId: 'a', profiles: [starred] })
     expect(row().accessibilityState.checked).toBe(true)
     act(() => row().onPress())
-    act(() => lastButton('Done').onPress())
+    act(() => lastDone().onPress())
     expect(second.onSave).toHaveBeenCalledWith('a', { name: 'Alice', color: '#111111', tag: '', favorite: false })
     second.unmount()
 
     const third = renderScreen({ profileId: 'a', profiles: [starred] })
     act(() => row().onPress())
     act(() => row().onPress())
-    act(() => lastButton('Done').onPress())
+    act(() => lastDone().onPress())
     expect(third.onSave).not.toHaveBeenCalled()
   })
 
   it('is kept by a save of anything else', () => {
     const { onSave } = renderScreen({ profileId: 'a', profiles: [{ ...ALICE, favorite: true }] })
     act(() => lastTextInputProps('Name').onChangeText('Alicia'))
-    act(() => lastButton('Done').onPress())
+    act(() => lastDone().onPress())
     expect(onSave.mock.calls[0][1].favorite).toBe(true)
   })
 })
@@ -360,7 +364,7 @@ describe('EditProfileScreen: Owner', () => {
   const CAPTION = 'Earns Game Center achievements'
   const BOB = createProfile({ id: 'b', name: 'Bob', color: '#222222' })
   const row = () => findLastProps(mockTouchableRipple, (props) => props.testID === 'profile-owner')
-  const done = () => act(() => lastButton('Done').onPress())
+  const done = () => act(() => lastDone().onPress())
 
   it('is drawn only for a game that says what the owner is for', () => {
     renderScreen({ profileId: 'a' })
@@ -422,12 +426,13 @@ describe('EditProfileScreen: Owner', () => {
 describe("EditProfileScreen: on a host's own text color", () => {
   const colorOf = (text: string) => flat(findLastProps(mockText, (props) => flattenText(props.children) === text).style).color
 
-  it('mutes that color for its labels and hints, and draws Done in it, whatever the appearance', () => {
+  it('mutes that color for its labels and hints, and draws the back arrow and Done in it, whatever the appearance', () => {
     renderScreen({ fg: '#fff' })
     expect(colorOf('NAME')).toBe('#ffffffD1')
     expect(colorOf(NAME_HINT)).toBe('#ffffffD1')
     expect(colorOf(TAG_HINT)).toBe('#ffffffD1')
-    expect(lastButton('Done').textColor).toBe('#fff')
+    expect(lastBackArrow().iconColor).toBe('#fff')
+    expect(lastDone().iconColor).toBe('#fff')
 
     renderScreen({ fg: '#F5F1E6' })
     expect(colorOf('NAME')).toBe('#F5F1E6D1')
@@ -451,10 +456,12 @@ describe("EditProfileScreen: on a host's own text color", () => {
     expect(colorOf(TAG_HINT)).toBe(DANGER_COLOR)
   })
 
-  it("is the appearance's own black or white without one, Done in the primary", () => {
+  // Never the theme's primary: that's a player's color, and yellow can't be read on white.
+  it("is the appearance's own black or white without one, Done as the back arrow", () => {
     renderScreen()
     expect(colorOf('NAME')).toBe('rgba(0,0,0,0.5)')
-    expect(lastButton('Done').textColor).toBe(PRIMARY_COLOR)
+    expect(lastDone().iconColor).toBe('#000000')
+    expect(lastDone().iconColor).toBe(lastBackArrow().iconColor)
   })
 })
 
@@ -500,7 +507,8 @@ describe('EditProfileScreen: in a landscape window', () => {
     renderScreen()
 
     expect(flat(header().style).position).toBeUndefined()
-    expect(children(header()).map(flattenText).join('')).toBe('New ProfileDone')
+    const [back, title, done] = children(header())
+    expect([back.props.accessibilityLabel, flattenText(title), done.props.accessibilityLabel]).toEqual(['Back', 'New Profile', 'Done'])
     expect(children(chipRow())).toHaveLength(1)
     expect(content().paddingTop).toBeUndefined()
     expect(content()).toMatchObject({ paddingLeft: 20, paddingRight: 20 })
@@ -509,12 +517,12 @@ describe('EditProfileScreen: in a landscape window', () => {
   it("keeps the form clear of both corners and each side's inset, the same on both sides", () => {
     turn(874, 402, { top: 0, bottom: 21, left: 62, right: 34 })
     renderScreen()
-    expect(content()).toMatchObject({ paddingLeft: 92 + 62, paddingRight: 92 + 62 })
+    expect(content()).toMatchObject({ paddingLeft: 60 + 62, paddingRight: 60 + 62 })
 
     // The grid's first frame is worked out for the width that leaves.
     turn(640, 360)
     renderScreen()
-    const width = 640 - 2 * 92
+    const width = Math.min(EDIT_FORM_MAX_WIDTH, 640 - 2 * 60)
     expect(flat(lastGrid().style).rowGap).toBeCloseTo(gridLayout(width, gridColumns(width, lastSwatches().length)).gap)
   })
 
@@ -687,7 +695,7 @@ describe('EditProfileScreen: the tag', () => {
     act(() => lastTextInputProps('Name').onChangeText('Erina'))
     expect(lastTextInputProps('Tag').value).toBe('XY')
 
-    act(() => lastButton('Done').onPress())
+    act(() => lastDone().onPress())
     expect(onCreate).toHaveBeenCalledWith({ name: 'Erina', color: DEFAULT_COLOR, tag: 'XY', favorite: false })
   })
 
@@ -696,7 +704,7 @@ describe('EditProfileScreen: the tag', () => {
     const { onSave } = renderScreen({ profileId: 'a', profiles: [al] })
 
     act(() => lastTextInputProps('Name').onChangeText('Alicia'))
-    act(() => lastButton('Done').onPress())
+    act(() => lastDone().onPress())
 
     expect(onSave).toHaveBeenCalledWith('a', { name: 'Alicia', color: '#654321', tag: 'AL', favorite: false })
   })
@@ -738,7 +746,7 @@ describe('EditProfileScreen: the tag', () => {
     expect(flat(hint.style).color).toBe(DANGER_COLOR)
     expect(lastChipProps().tag).toBe('')
 
-    act(() => lastButton('Done').onPress())
+    act(() => lastDone().onPress())
     expect(mockErrorToast).toHaveBeenCalledWith('Invalid tag', 'Use up to 3 letters or a single emoji')
     expect(onSave).toHaveBeenCalledWith('a', { name: 'Alice', color: '#654321', tag: '', favorite: false })
   })
@@ -778,7 +786,7 @@ describe('EditProfileScreen: saving and leaving', () => {
     const { onCreate, onSave, onBack, unmount } = renderScreen()
     act(() => lastTextInputProps('Name').onChangeText('Daisy'))
 
-    act(() => lastButton('Done').onPress())
+    act(() => lastDone().onPress())
     unmount()
 
     expect(onCreate).toHaveBeenCalledTimes(1)
@@ -816,7 +824,7 @@ describe('EditProfileScreen: saving and leaving', () => {
   it('saves nothing for a saved profile left as it was', () => {
     const { onSave, onBack, unmount } = renderScreen({ profileId: 'a' })
 
-    act(() => lastButton('Done').onPress())
+    act(() => lastDone().onPress())
     unmount()
 
     expect(onSave).not.toHaveBeenCalled()
@@ -826,7 +834,7 @@ describe('EditProfileScreen: saving and leaving', () => {
   it('saves nothing for an empty name, and still leaves', () => {
     const { onCreate, onBack, unmount } = renderScreen()
 
-    act(() => lastButton('Done').onPress())
+    act(() => lastDone().onPress())
     unmount()
 
     expect(onCreate).not.toHaveBeenCalled()
@@ -903,6 +911,17 @@ describe('EditProfileScreen: the chip', () => {
 })
 
 describe('EditProfileScreen: the color grid', () => {
+  // aria-checked as well as accessibilityState, which react-native-web drops.
+  it('is one set of radios, only the picked color checked, for the web too', () => {
+    const bob = createProfile({ id: 'b', name: 'Bob', color: PALETTE_COLOR, tag: 'BO' })
+    renderScreen({ profileId: 'b', profiles: [ALICE, bob] })
+
+    expect(lastGrid()).toMatchObject({ accessibilityRole: 'radiogroup', accessibilityLabel: 'Color' })
+    expect(lastSwatches().every((props) => props.accessibilityRole === 'radio')).toBe(true)
+    expect(lastSwatches().every((props) => props['aria-checked'] === props.accessibilityState.checked)).toBe(true)
+    expect(lastSwatches().filter((props) => props['aria-checked'])).toHaveLength(1)
+  })
+
   const onPalette = createProfile({ id: 'p', name: 'Pal', color: PALETTE_COLOR })
 
   it('offers the palette on the screen, the profile’s color picked', () => {
@@ -927,7 +946,7 @@ describe('EditProfileScreen: the color grid', () => {
 
     act(() => swatchLabelled('Color 7').onPress())
     expect(selectedSwatchLabels()).toEqual(['Color 7'])
-    act(() => lastButton('Done').onPress())
+    act(() => lastDone().onPress())
 
     expect(onSave).toHaveBeenCalledWith('a', { name: 'Alice', color: PALETTE_COLOR, tag: 'AL', favorite: false })
   })

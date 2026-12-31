@@ -125,9 +125,11 @@ export function SegmentedPicker({ id, host, segments, section, label, sizingLabe
           </View>
           {/* A row with no icon of its own draws none: the chip's glyph beside every level read wrong (the people
           glyph beside CardTastic's Easy, Medium and Hard, Jay 2026-12-12) */}
-          {section.options.map((option) => (
-            <IconRow key={option.value} icon={option.icon} iconColor={option.color} profile={option.profile} label={option.label} detail={option.detail} selected={option.value === section.value} color={color} fg={fg} disabled={section.disabled || option.disabled} onPress={() => section.onChange(option.value)} />
-          ))}
+          <View accessibilityRole='radiogroup' accessibilityLabel={section.heading}>
+            {section.options.map((option) => (
+              <IconRow key={option.value} icon={option.icon} iconColor={option.color} profile={option.profile} label={option.label} detail={option.detail} selected={option.value === section.value} color={color} fg={fg} disabled={section.disabled || option.disabled} onPress={() => section.onChange(option.value)} />
+            ))}
+          </View>
         </>
       )}
     </PickerMenu>

@@ -70,7 +70,8 @@ see its own doc comment for why that component is generic over your own `Profile
   `Profile` type (see above). It takes `idPrefix` (namespaces its popover id: give each picker
   sharing a host its own), `host` (a `@tastic/hud` popover host, shared by sibling pickers so
   opening one closes the others), `profiles`, `selectedId` (`null` for the guest row), `color` (the
-  seat's live color), `dark`, `guestLabel` (the trigger's text while nothing is selected) and
+  seat's live color; the plain trigger's name is a shade of it that reads on the screen, darker on a light one and
+  lighter on a dark one), `dark`, `guestLabel` (the trigger's text while nothing is selected) and
   `onSelect(profile | null)`; `nullLabel` (default `'Guest'` since 0.34.0, `'Player'` before) and `nullIcon` (default
   `'account-off-outline'`) relabel the null row. `heading` (0.33.0+, default `'Players'`) is a small
   heading over the player rows (the null row and the profiles), under the Color row's divider: small bold
@@ -168,6 +169,12 @@ see its own doc comment for why that component is generic over your own `Profile
 - **Every picker's menu is on the game's own surface where it has one** (0.36.0+): `@tastic/hud`'s
   `MenuSurfaceProvider`, which `@tastic/shell` mounts from a pack's `menuSurface`. Without one they're black or white with a
   border in `color`, as ever.
+- **Every picker's menu reads properly to a screen reader** (0.39.0+): the trigger says whether its menu is open; the
+  rows are radios, the pick checked, in a set named by the heading, `caption` or group they're under; another seat's
+  profile is read as taken ("Zoe, taken"); a group's row says the option picked in it ("Two Player, Gin Rummy"); the
+  color page's swatches are radios by name; and Manage is read as "Manage profiles". The edit screen's swatches are too, and
+  the web now says which is picked. Space presses all of them on the web with `@rific/feedback-press` 0.16.2 or newer.
+  Nothing to pass.
 - **`OptionPickerOption.detail`** (0.34.0+): a smaller, fainter line at the row's end, in `OptionPicker` and
   `SegmentedPicker` alike.
 - **`ProfilesManager`**: the roster: a chip and name per profile, the favorites first and everyone else
@@ -185,7 +192,7 @@ see its own doc comment for why that component is generic over your own `Profile
   whole height beside it, the title its first line. Cap it with `maxContentWidth`, not a column of your
   own, which would bring `headerLeft` in from the corner.
 - **`EditProfileScreen`**: one profile's own screen, for your edit route to render with the route's
-  id: a back arrow and the title (Edit Profile, or New Profile) with Done on the right, the profile's
+  id: a back arrow and the title (Edit Profile, or New Profile) with Done (a check) on the right, the profile's
   chip big at the top as it will look, then **Name** (with a hint: "Only friends you invite online see
   your name."), **Tag** (a field you can see, with a hint: up to
   3 letters or an emoji, drawn on the profile's color, and what strangers see wherever they can see
@@ -209,7 +216,7 @@ see its own doc comment for why that component is generic over your own `Profile
   `ProfileEditPatch`, `{ name, color, tag, favorite, owner? }`, with `owner` there only when its switch changed
   it: hand it on whole, and compose any extra required fields of your own profile shape in your own closure), `onDelete(id)` (fires only after the confirmation, then `onBack`: clear
   anything else you key by profile id there) and `onBack` (leave the screen), plus optional
-  `fg`/`fgMuted` (text colors; with `fg` alone the muted text is `fg` muted and Done is drawn in `fg`), `bg` (black/white by appearance by default, as `ProfilesScreen`'s;
+  `fg`/`fgMuted` (text colors; the back arrow and Done are drawn in `fg`, and with `fg` alone the muted text is `fg` muted), `bg` (black/white by appearance by default, as `ProfilesScreen`'s;
   `'transparent'` over your own backdrop), `titleVariant` (default `'headlineSmall'`, with a game's
   title lettering laid over it, as the roster's), `colorPreview` (what the screen draws for a
   color; defaults to `ProfileColorProvider`'s `preview`), `ownerCaption` (draws the Owner switch, with this
@@ -689,7 +696,7 @@ None of these are bundled:
 - `@rific/auto-paper` >=0.13.0 (`defaultColors`, `getContrastColor`, `useAutoPaperTheme`)
 - `@rific/scroll-view` >=1.3.0 (`FadingScrollView`, from `@rific/scroll-view/fading`, which needs no
   `react-native-keyboard-controller`)
-- `@rific/feedback-press` >=0.10.0 (`Button`, `IconButton`, `TouchableRipple`)
+- `@rific/feedback-press` >=0.16.2 (`Button`, `IconButton`, `TouchableRipple`)
 - `@rific/focus-chain` >=0.4.0 (`useFocusChain`)
 - `@rific/toaster` >=0.4.0 (`useToast`)
 - `@rific/dialogs` >=0.1.0 (`ConfirmDialog`, `useLettering`), and with it `@rific/core`

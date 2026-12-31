@@ -11,6 +11,7 @@ import { Icon, Text } from 'react-native-paper'
 import { IdentityChip } from './IdentityChip'
 import { ProfileChip } from './ProfileChip'
 import { useProfileDisplayColor, useProfileSwatchRenderer } from './ProfileColorContext'
+import { readableOn } from './readableColor'
 import { drawSwatch, SwatchLayer } from './SwatchLayer'
 import type { Profile } from './types'
 
@@ -278,6 +279,9 @@ export function PickerMenu({ id, host, color, dark, label, caption, detail, sizi
   // caret half a `triggerSize` in from the side the popover is aligned to, so the pill's own width
   // centers it whichever way the popover opens. The plain trigger keeps TRIGGER_HEIGHT, as before.
   const chipTrigger = !!chip
+  // Beside a chip the words are plain ink. Without one they're the seat's color, in a shade that reads on the screen
+  // (an orange or yellow seat's was faint on white, as hud's READY? was; Jay, 2026-12-31).
+  const triggerInk = chipTrigger ? fg : readableOn(color, dark ? '#000000' : '#FFFFFF')
   const [triggerWidth, setTriggerWidth] = useState(0)
   const handleAnchorLayout = chipTrigger ? (e: LayoutChangeEvent) => setTriggerWidth(e.nativeEvent.layout.width) : undefined
   // Which page the popover shows. Reset on every press of the trigger, so an open always starts on
@@ -319,7 +323,7 @@ export function PickerMenu({ id, host, color, dark, label, caption, detail, sizi
   return (
     <View style={[styles.anchor, anchorShrink, open && styles.anchorOpen]} onLayout={handleAnchorLayout}>
       {/* The cap goes before the host's style, so a host's own maxWidth still wins. */}
-      <TouchableRipple onPress={handleTriggerPress} borderless={chipTrigger} style={[styles.trigger, chipTrigger && styles.chipTrigger, chipTrigger && sized?.trigger, shrinks && styles.triggerShrinks, shrinks ? pillStyle : triggerStyle]} accessibilityRole='button' accessibilityLabel={accessibilityLabel}>
+      <TouchableRipple onPress={handleTriggerPress} borderless={chipTrigger} style={[styles.trigger, chipTrigger && styles.chipTrigger, chipTrigger && sized?.trigger, shrinks && styles.triggerShrinks, shrinks ? pillStyle : triggerStyle]} accessibilityRole='button' accessibilityLabel={accessibilityLabel} aria-expanded={open}>
         <View ref={triggerRef} collapsable={false} style={chipTrigger ? [styles.chipTriggerInner, sized?.inner] : styles.triggerInner}>
           {chip &&
             (chip.outlined ? (
@@ -340,15 +344,15 @@ export function PickerMenu({ id, host, color, dark, label, caption, detail, sizi
           {triggerCaption || triggerDetail || sizingLabels?.length ? (
             <View style={styles.triggerText}>
               {triggerCaption ? (
-                <Text style={[styles.triggerCaption, { color: chipTrigger ? fg : color }, lettering, styles.triggerCaptionSize]} numberOfLines={1}>
+                <Text style={[styles.triggerCaption, { color: triggerInk }, lettering, styles.triggerCaptionSize]} numberOfLines={1}>
                   {triggerCaption}
                 </Text>
               ) : null}
-              <Text style={[styles.triggerLabel, { color: chipTrigger ? fg : color }, lettering]} numberOfLines={1}>
+              <Text style={[styles.triggerLabel, { color: triggerInk }, lettering]} numberOfLines={1}>
                 {triggerLabel}
               </Text>
               {triggerDetail ? (
-                <Text style={[styles.triggerCaption, { color: chipTrigger ? fg : color }, lettering, styles.triggerCaptionSize]} numberOfLines={1}>
+                <Text style={[styles.triggerCaption, { color: triggerInk }, lettering, styles.triggerCaptionSize]} numberOfLines={1}>
                   {triggerDetail}
                 </Text>
               ) : null}
@@ -365,11 +369,11 @@ export function PickerMenu({ id, host, color, dark, label, caption, detail, sizi
               ])}
             </View>
           ) : (
-            <Text style={[styles.triggerLabel, { color: chipTrigger ? fg : color }, lettering]} numberOfLines={1}>
+            <Text style={[styles.triggerLabel, { color: triggerInk }, lettering]} numberOfLines={1}>
               {triggerLabel}
             </Text>
           )}
-          <Icon source='menu-down' size={CHEVRON_SIZE} color={chipTrigger ? fg : color} />
+          <Icon source='menu-down' size={CHEVRON_SIZE} color={triggerInk} />
         </View>
       </TouchableRipple>
 
@@ -436,6 +440,8 @@ interface IconRowProps {
   disabled?: boolean
   // An icon at the row's far end: a chevron on a row that opens a page of its own (an OptionPicker group)
   trailing?: string
+  // Said after the row's label (and `detail`), not shown: the option picked inside a group, which its fill shows
+  accessibilityDetail?: string
   onPress: () => void
 }
 
@@ -443,14 +449,16 @@ interface IconRowProps {
 // A selected row's own background fills entirely with its identity color - matching how a selected
 // row reads elsewhere (see @tastic/hud's SectionedDropdown) rather than a checkmark bolted onto an
 // otherwise-plain row.
-export function IconRow({ icon, iconColor, profile, label, detail, selected, color, fg, disabled = false, trailing, onPress }: IconRowProps) {
+export function IconRow({ icon, iconColor, profile, label, detail, selected, color, fg, disabled = false, trailing, accessibilityDetail, onPress }: IconRowProps) {
   const profileColor = useProfileDisplayColor(profile?.color ?? color)
   const fill = profile ? profileColor : color
   const textColor = selected ? getContrastColor(fill) : fg
   return (
     // A row that's off fades whole, its fill too: a picked row in a section that's off (the shell's LEVEL with no
     // CPUs) kept a strong fill under faded text, which read as broken rather than off (Jay, 2026-12-14).
-    <TouchableRipple disabled={disabled} onPress={onPress} style={[pickerMenuStyles.row, selected && { backgroundColor: fill }, disabled && pickerMenuStyles.rowDisabled]}>
+    // A row that opens a page is a button; every other is one of a set, one checked, so it's read as a radio. The
+    // state is aria-checked, which React Native reads too, since react-native-web drops accessibilityState.
+    <TouchableRipple disabled={disabled} onPress={onPress} style={[pickerMenuStyles.row, selected && { backgroundColor: fill }, disabled && pickerMenuStyles.rowDisabled]} accessibilityRole={trailing ? 'button' : 'radio'} accessibilityLabel={[label, detail, accessibilityDetail].filter(Boolean).join(', ')} aria-checked={trailing ? undefined : selected}>
       <View style={pickerMenuStyles.rowInner}>
         {/* Unfilled, matching a selected profile row's own ProfileChip treatment - no background
         circle, but still the same fixed-size slot every row's icon/chip sits in (see ProfileChip's
@@ -562,7 +570,7 @@ function ColorPage({ section, homeColor, fg, width, edge, onBack }: { section: P
   return (
     <>
       <BackRow label={label} fg={fg} onPress={onBack} />
-      <View style={[styles.swatches, gridStyle(width, edge)]}>
+      <View style={[styles.swatches, gridStyle(width, edge)]} accessibilityRole='radiogroup' accessibilityLabel={label}>
         {swatches.map((swatch) => {
           const selected = swatch.value.toLowerCase() === value.toLowerCase()
           const isHomeColor = !!homeColor && swatch.value.toLowerCase() === homeColor.toLowerCase()
@@ -579,7 +587,7 @@ function ColorPage({ section, homeColor, fg, width, edge, onBack }: { section: P
           // ringed and checked, a taken one faded with an X. TouchableRipple takes one child, so a
           // drawn swatch and its mark share a face that fills the circle inside the ring.
           return (
-            <TouchableRipple key={swatch.value} disabled={taken && !swappable} onPress={() => onChange(swatch.value)} borderless style={[styles.swatch, drawing === null && { backgroundColor: swatchDisplay }, selected && styles.swatchSelected, taken && !swappable && styles.swatchTaken]} accessibilityRole='button' accessibilityLabel={accessibilityLabel} accessibilityState={{ selected, disabled: taken && !swappable }}>
+            <TouchableRipple key={swatch.value} disabled={taken && !swappable} onPress={() => onChange(swatch.value)} borderless style={[styles.swatch, drawing === null && { backgroundColor: swatchDisplay }, selected && styles.swatchSelected, taken && !swappable && styles.swatchTaken]} accessibilityRole='radio' accessibilityLabel={accessibilityLabel} aria-checked={selected}>
               {drawing !== null ? (
                 <View style={styles.swatchFace}>
                   <SwatchLayer size={drawnSize}>{drawing}</SwatchLayer>

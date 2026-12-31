@@ -28,7 +28,7 @@ jest.mock('@tastic/hud/chrome', () => ({
 jest.mock('../IdentityChip', () => ({ IdentityChip: jest.fn(() => null) }))
 jest.mock('../ProfileChip', () => ({ ProfileChip: jest.fn(() => null) }))
 
-type Pressable = { children?: unknown; disabled?: boolean; onPress?: () => void; accessibilityLabel?: string; accessibilityState?: { selected?: boolean }; style?: StyleProp<ViewStyle> }
+type Pressable = { children?: unknown; disabled?: boolean; onPress?: () => void; accessibilityLabel?: string; accessibilityRole?: string; 'aria-checked'?: boolean; 'aria-expanded'?: boolean; accessibilityState?: { selected?: boolean }; style?: StyleProp<ViewStyle> }
 const mockRipple = TouchableRipple as unknown as jest.Mock
 const mockText = Text as unknown as jest.Mock
 const ID = 'shell-cpus'
@@ -63,9 +63,9 @@ function show({ host = makeHost(ID), segments = [SEGMENTS()], section = SECTION(
 
 const texts = () => mockText.mock.calls.map((call) => (call[0] as { children?: unknown }).children)
 const pressable = (label: string) => mockRipple.mock.calls.map((call) => call[0] as Pressable).findLast((props) => props.accessibilityLabel === label)
-// A row's ripple: the last one whose children draw `label`.
+// A row's ripple: the last radio whose children draw `label`.
 const has = (node: unknown, label: string): boolean => (typeof node === 'string' ? node === label : Array.isArray(node) ? node.some((child) => has(child, label)) : !!node && typeof node === 'object' && 'props' in node ? has((node as { props: { children?: unknown } }).props.children, label) : false)
-const row = (label: string) => mockRipple.mock.calls.map((call) => call[0] as Pressable).findLast((props) => !props.accessibilityLabel && has(props.children, label))
+const row = (label: string) => mockRipple.mock.calls.map((call) => call[0] as Pressable).findLast((props) => props.accessibilityRole === 'radio' && has(props.children, label))
 
 beforeEach(() => {
   jest.clearAllMocks()
@@ -108,6 +108,15 @@ it('picks a segment or a row and leaves the menu open', async () => {
   row('Hard')?.onPress?.()
   expect(section.onChange).toHaveBeenCalledWith('hard')
   expect(host.close).not.toHaveBeenCalled()
+})
+
+it('reads its rows as one set of radios under their heading, each with its detail, and says whether it is open', async () => {
+  await act(async () => show())
+  expect(pressable('CPUS, 1 · EASY')).toMatchObject({ accessibilityRole: 'button', 'aria-expanded': true })
+  expect(pressable('Easy, Garter')).toMatchObject({ accessibilityRole: 'radio', 'aria-checked': true })
+  expect(pressable('Medium, Rattler')).toMatchObject({ accessibilityRole: 'radio', 'aria-checked': false })
+  const groups = (View as unknown as jest.Mock).mock.calls.map(([props]) => props as Pressable).filter((props) => props.accessibilityRole === 'radiogroup')
+  expect(groups.map((props) => props.accessibilityLabel)).toEqual(['CPUs', 'Level'])
 })
 
 it('keeps a disabled section in place, its rows off', async () => {

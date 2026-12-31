@@ -193,9 +193,9 @@ describe('ProfilePicker', () => {
     })
 
     it("colors its label and menu-down icon with the caller's own color", () => {
-      renderPicker({ color: '#abcdef' })
-      expect(styleOf(mockText.mock.calls[0])).toEqual(expect.arrayContaining([expect.objectContaining({ color: '#abcdef' })]))
-      expect(findIcon('menu-down')?.color).toBe('#abcdef')
+      renderPicker({ color: '#3f51b5' })
+      expect(styleOf(mockText.mock.calls[0])).toEqual(expect.arrayContaining([expect.objectContaining({ color: '#3f51b5' })]))
+      expect(findIcon('menu-down')?.color).toBe('#3f51b5')
     })
 
     it("toggles the popover host with this instance's own id when pressed", () => {
@@ -434,6 +434,44 @@ describe('ProfilePicker', () => {
 
       pressOf(mockTouchableRipple.mock.calls[5])?.()
       expect(order).toEqual(['close', 'manage'])
+    })
+  })
+
+  // The states are aria-* props: react-native-web drops accessibilityState, and React Native reads both.
+  describe('for a screen reader', () => {
+    type Read = { accessibilityRole?: string; accessibilityLabel?: string; disabled?: boolean; 'aria-checked'?: boolean; 'aria-expanded'?: boolean }
+    const pressable = (label: string) => mockTouchableRipple.mock.calls.map(([props]) => props as Read).findLast((props) => props.accessibilityLabel === label)
+    const groups = () => mockView.mock.calls.map(([props]) => props as Read).filter((props) => props.accessibilityRole === 'radiogroup')
+
+    it('says whether its menu is open', () => {
+      renderPicker()
+      expect(pressable('GUEST')).toMatchObject({ accessibilityRole: 'button', 'aria-expanded': false })
+      renderPicker({ host: makeHost(TRIGGER_ID) })
+      expect(pressable('GUEST')).toMatchObject({ 'aria-expanded': true })
+    })
+
+    it('reads the guest and the players as one set of radios, the pick checked', () => {
+      renderPicker({ host: makeHost(TRIGGER_ID), selectedId: AMY.id })
+      expect(pressable('Guest')).toMatchObject({ accessibilityRole: 'radio', 'aria-checked': false })
+      expect(pressable('Amy')).toMatchObject({ accessibilityRole: 'radio', 'aria-checked': true })
+      expect(pressable('Zoe')).toMatchObject({ accessibilityRole: 'radio', 'aria-checked': false })
+      expect(groups().map((props) => props.accessibilityLabel)).toEqual(['Players'])
+    })
+
+    it('checks the guest with nobody picked, and names the set without a heading too', () => {
+      renderPicker({ host: makeHost(TRIGGER_ID), heading: null })
+      expect(pressable('Guest')).toMatchObject({ 'aria-checked': true })
+      expect(groups().map((props) => props.accessibilityLabel)).toEqual(['Players'])
+    })
+
+    it("says another seat's profile is taken", () => {
+      renderPicker({ host: makeHost(TRIGGER_ID), selectedId: AMY.id, takenId: ZOE.id })
+      expect(pressable('Zoe, taken')).toMatchObject({ accessibilityRole: 'radio', disabled: true })
+    })
+
+    it('reads Manage as a button', () => {
+      renderPicker({ host: makeHost(TRIGGER_ID), onManage: jest.fn() })
+      expect(pressable('Manage profiles')).toMatchObject({ accessibilityRole: 'button' })
     })
   })
 
@@ -713,6 +751,20 @@ describe('ProfilePicker', () => {
       expect(flat(anchorProps().style).minWidth).toBe(inner.paddingLeft + chip + 2 * inner.gap + chevron + inner.paddingRight)
     })
 
+    it('writes the plain name in a shade of the seat color that reads on the screen, and its chevron too', () => {
+      const inkOf = (props: Partial<Parameters<typeof renderPicker>[0]>) => {
+        mockText.mockClear()
+        mockIcon.mockClear()
+        renderPicker(props)
+        const chevron = (mockIcon.mock.calls.find((call) => (call[0] as { source?: string }).source === 'menu-down')![0] as { color: string }).color
+        return [flat(styleOf(mockText.mock.calls[0])).color, chevron]
+      }
+      const onWhite = readableOn('#ff9800', '#FFFFFF')
+      expect(onWhite).not.toBe('#ff9800')
+      expect(inkOf({ color: '#ff9800', dark: false })).toEqual([onWhite, onWhite])
+      expect(inkOf({ color: '#ff9800', dark: true })).toEqual(['#ff9800', '#ff9800'])
+    })
+
     it('stops the plain name trigger at its chevron and gap', () => {
       renderPicker({ triggerStyle: { flexShrink: 1 } })
       expect(flat(anchorProps().style)).toMatchObject({ flexShrink: 1, minWidth: 18 })
@@ -918,10 +970,11 @@ describe('ProfilePicker', () => {
     it('draws one swatch per color through previewValue and checks the one in effect, ignoring case', () => {
       renderPicker({ host: makeHost(TRIGGER_ID), colorSection: section({ value: SWATCH(3).toUpperCase(), previewValue: (hex) => `muted(${hex})` }) })
       openColorPage()
-      const swatches = swatchCalls().map((call) => call[0] as { style?: unknown[]; accessibilityState?: { selected?: boolean } })
+      const swatches = swatchCalls().map((call) => call[0] as { style?: unknown[]; accessibilityRole?: string; 'aria-checked'?: boolean })
       expect(swatches).toHaveLength(20)
       expect(swatches[0].style).toEqual(expect.arrayContaining([{ backgroundColor: `muted(${SWATCH(0)})` }]))
-      expect(swatches.map((props) => props.accessibilityState?.selected)).toEqual(Array.from({ length: 20 }, (_, i) => i === 3))
+      expect(swatches.map((props) => props['aria-checked'])).toEqual(Array.from({ length: 20 }, (_, i) => i === 3))
+      expect(swatches.every((props) => props.accessibilityRole === 'radio')).toBe(true)
       expect(findIcon('check')?.color).toBe(`contrast(muted(${SWATCH(3)}))`)
     })
 

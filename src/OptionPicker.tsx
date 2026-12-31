@@ -1,7 +1,7 @@
 import type { PopoverHost } from '@tastic/hud/chrome'
 import { useMenuLook } from '@tastic/hud/chrome'
 import { Fragment, useState } from 'react'
-import { type StyleProp, type ViewStyle } from 'react-native'
+import { type StyleProp, View, type ViewStyle } from 'react-native'
 
 import { BackRow, IconRow, MENU_BORDER_WIDTH, MenuDivider, MenuHeading, pickerContentSize, PickerMenu, type ProfilePickerAlignResult, type ProfilePickerColorSection, type ProfilePickerContentSize } from './PickerMenu'
 import type { Profile } from './types'
@@ -129,24 +129,28 @@ export function OptionPicker<T extends string>({ id, host, options, value, onCha
     onChange(option.value)
     host.close()
   }
-  const rows = (list: OptionPickerOption<T>[]) =>
-    list.map((option, index) => (
-      <Fragment key={option.value}>
-        {hasDividerBefore(option, index) && <MenuDivider color={color} />}
-        {option.heading && <MenuHeading title={option.heading} fg={fg} fontFamily={fontFamily} />}
-        {option.options ? <IconRow icon={option.icon ?? rowIcon} iconColor={option.color} label={option.label} selected={!!findOption(option.options, value)} color={color} fg={fg} trailing='chevron-right' onPress={() => setGroupValue(option.value)} /> : <IconRow icon={option.icon ?? rowIcon} iconColor={option.color} profile={option.profile} label={option.label} selected={option.value === value} color={color} fg={fg} disabled={option.disabled} onPress={() => handleSelect(option)} />}
-      </Fragment>
-    ))
+  // One set of radios, one checked, named for the group whose page it is or what the pill picks.
+  const rows = (list: OptionPickerOption<T>[], name?: string) => (
+    <View accessibilityRole='radiogroup' accessibilityLabel={name}>
+      {list.map((option, index) => (
+        <Fragment key={option.value}>
+          {hasDividerBefore(option, index) && <MenuDivider color={color} />}
+          {option.heading && <MenuHeading title={option.heading} fg={fg} fontFamily={fontFamily} />}
+          {option.options ? <IconRow icon={option.icon ?? rowIcon} iconColor={option.color} label={option.label} selected={!!findOption(option.options, value)} accessibilityDetail={findOption(option.options, value)?.label} color={color} fg={fg} trailing='chevron-right' onPress={() => setGroupValue(option.value)} /> : <IconRow icon={option.icon ?? rowIcon} iconColor={option.color} profile={option.profile} label={option.label} selected={option.value === value} color={color} fg={fg} disabled={option.disabled} onPress={() => handleSelect(option)} />}
+        </Fragment>
+      ))}
+    </View>
+  )
 
   return (
     <PickerMenu id={id} host={host} color={color} dark={dark} label={selected?.triggerLabel ?? selected?.label ?? ''} caption={caption} chip={selected?.profile ? { tag: selected.profile.tag, icon: 'account' } : { icon }} colorSection={group ? undefined : colorSection} contentSize={getOptionPickerContentSize(options, colorSection)} align={align} alignOverride={alignOverride} triggerStyle={triggerStyle} pageKey={group ? group.value : undefined}>
       {group ? (
         <>
           <BackRow label={group.label} fg={fg} onPress={() => setGroupValue(null)} />
-          {rows(group.options!)}
+          {rows(group.options!, group.label)}
         </>
       ) : (
-        rows(options)
+        rows(options, caption)
       )}
     </PickerMenu>
   )

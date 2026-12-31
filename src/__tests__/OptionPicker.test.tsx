@@ -387,3 +387,39 @@ describe('OptionPicker', () => {
     })
   })
 })
+
+describe('for a screen reader', () => {
+  beforeEach(() => jest.clearAllMocks())
+
+  type Read = { accessibilityRole?: string; accessibilityLabel?: string; 'aria-checked'?: boolean; 'aria-expanded'?: boolean; onPress?: () => void }
+  const pressable = (label: string) => mockTouchableRipple.mock.calls.map(([props]) => props as Read).findLast((props) => props.accessibilityLabel === label)
+  const groups = () => mockView.mock.calls.map(([props]) => props as Read).filter((props) => props.accessibilityRole === 'radiogroup')
+
+  it('says whether its menu is open', () => {
+    renderPicker({ value: 'hard' })
+    expect(pressable('KING COBRA')).toMatchObject({ accessibilityRole: 'button', 'aria-expanded': false })
+    renderPicker({ value: 'hard', host: makeHost(ID) })
+    expect(pressable('KING COBRA')).toMatchObject({ 'aria-expanded': true })
+  })
+
+  it('reads its rows as one set of radios named by the caption, the pick checked', () => {
+    renderPicker({ host: makeHost(ID), value: 'hard', caption: 'Difficulty' })
+    expect(pressable('King Cobra')).toMatchObject({ accessibilityRole: 'radio', 'aria-checked': true })
+    expect(pressable('Garter')).toMatchObject({ accessibilityRole: 'radio', 'aria-checked': false })
+    expect(groups().map((props) => props.accessibilityLabel)).toEqual(['Difficulty'])
+  })
+
+  it('reads a group as a button, saying the option picked in it, and its page as a set of its own', () => {
+    const grouped: OptionPickerOption<string>[] = [
+      { value: 'solo', label: 'Solitaire', options: [{ value: 'klondike', label: 'Klondike' }] },
+      { value: 'two', label: 'Two Player', options: [{ value: 'gin', label: 'Gin Rummy' }] }
+    ]
+    render(<OptionPicker id={ID} host={makeHost(ID)} options={grouped} value='gin' onChange={jest.fn()} color='#123456' dark icon='cards' />)
+    expect(pressable('Solitaire')).toMatchObject({ accessibilityRole: 'button', 'aria-checked': undefined })
+    expect(pressable('Two Player, Gin Rummy')).toMatchObject({ accessibilityRole: 'button', 'aria-checked': undefined })
+
+    act(() => pressable('Two Player, Gin Rummy')!.onPress!())
+    expect(pressable('Gin Rummy')).toMatchObject({ accessibilityRole: 'radio', 'aria-checked': true })
+    expect(groups().at(-1)).toMatchObject({ accessibilityLabel: 'Two Player' })
+  })
+})

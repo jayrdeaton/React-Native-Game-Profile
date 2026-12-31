@@ -60,7 +60,7 @@ export interface EditProfileScreenProps {
   onBack: () => void
   // Text colors, black/white by appearance when omitted, and the screen's background, black/white by
   // appearance when omitted ('transparent' over a game's own backdrop), the same as ProfilesScreen's.
-  // With `fg` alone the muted text is `fg` muted, and Done is drawn in `fg` (the theme's primary without).
+  // The back arrow and Done are drawn in `fg`, and with `fg` alone the muted text is `fg` muted.
   fg?: string
   fgMuted?: string
   bg?: string
@@ -99,7 +99,7 @@ export function EditProfileScreen({ profileId, profiles, defaultColor, onCreate,
   const colorPreview = colorPreviewProp ?? contextColorPreview
   const fg = fgOverride ?? (dark ? '#FFFFFF' : '#000000')
   // A host's own text color is for its own backdrop, which appearance says nothing about: the muted text
-  // is that color muted, and Done is drawn in it.
+  // is that color muted.
   const fgMuted = fgMutedOverride ?? (fgOverride ? mutedColor(fgOverride) : dark ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.5)')
   const bg = bgOverride ?? (dark ? '#000000' : '#FFFFFF')
 

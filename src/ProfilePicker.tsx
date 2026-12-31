@@ -189,7 +189,7 @@ export function ProfilePicker<P extends Profile>({ idPrefix, host, profiles, sel
   // SectionedDropdown All/Clear footer button (centered, bold) than a normal row. The accent is on
   // the icon only: a muted accent label on the menu's black read dim, almost disabled.
   const manageRow = onManage ? (
-    <TouchableRipple onPress={handleManage} style={pickerMenuStyles.row}>
+    <TouchableRipple onPress={handleManage} style={pickerMenuStyles.row} accessibilityRole='button' accessibilityLabel='Manage profiles'>
       <View style={styles.manageRowInner}>
         <Icon source='account-cog-outline' size={16} color={color} />
         <Text style={[styles.manageLabel, { color: fg }]}>Manage</Text>
@@ -220,37 +220,40 @@ export function ProfilePicker<P extends Profile>({ idPrefix, host, profiles, sel
   return (
     <PickerMenu id={id} host={host} color={color} dark={dark} label={selectedProfile?.name ?? guestLabel} caption={caption} chip={colorSection ? { tag: selectedProfile?.tag, icon: selectedProfile ? 'account' : nullIcon } : undefined} colorSection={colorSection} homeColor={selectedProfile?.color} contentSize={contentSize} align={align} alignOverride={alignOverride} triggerStyle={triggerStyle} footer={manageFooter} footerScrolls={!!onRemove}>
       {heading ? <MenuHeading title={heading} fg={fg} fontFamily={fontFamily} /> : null}
-      <IconRow icon={nullIcon} label={nullLabel} selected={selectedId === null} color={color} fg={fg} onPress={handleSelectGuest} />
+      {/* One set of radios, the guest and the players, one checked. */}
+      <View accessibilityRole='radiogroup' accessibilityLabel={heading || 'Players'}>
+        <IconRow icon={nullIcon} label={nullLabel} selected={selectedId === null} color={color} fg={fg} onPress={handleSelectGuest} />
 
-      {sortedProfiles.map((profile) => {
-        const taken = isTaken(profile.id)
-        const selected = selectedId === profile.id
-        const rowColor = colorPreview ? colorPreview(profile.color) : profile.color
-        return (
-          <Fragment key={profile.id}>
-            {profile === dividerBefore && <MenuDivider color={color} />}
-            <TouchableRipple disabled={taken} onPress={() => handleSelectExisting(profile)} style={[pickerMenuStyles.row, selected && { backgroundColor: rowColor }]}>
-              <View style={[pickerMenuStyles.rowInner, taken && pickerMenuStyles.rowDisabled]}>
-                {/* Unfilled on a selected row - its own background already fills with the
-                profile's color, so a second circle behind the tag would just be a redundant badge
-                where every other selected row in the app has plain icon+text instead. */}
-                <ProfileChip profile={profile} filled={!selected} />
-                <Text
-                  style={[
-                    pickerMenuStyles.rowLabel,
-                    {
-                      color: selected ? getContrastColor(rowColor) : fg
-                    }
-                  ]}
-                  numberOfLines={1}
-                >
-                  {profile.name}
-                </Text>
-              </View>
-            </TouchableRipple>
-          </Fragment>
-        )
-      })}
+        {sortedProfiles.map((profile) => {
+          const taken = isTaken(profile.id)
+          const selected = selectedId === profile.id
+          const rowColor = colorPreview ? colorPreview(profile.color) : profile.color
+          return (
+            <Fragment key={profile.id}>
+              {profile === dividerBefore && <MenuDivider color={color} />}
+              <TouchableRipple disabled={taken} onPress={() => handleSelectExisting(profile)} style={[pickerMenuStyles.row, selected && { backgroundColor: rowColor }]} accessibilityRole='radio' accessibilityLabel={taken ? `${profile.name}, taken` : profile.name} aria-checked={selected}>
+                <View style={[pickerMenuStyles.rowInner, taken && pickerMenuStyles.rowDisabled]}>
+                  {/* Unfilled on a selected row - its own background already fills with the
+                  profile's color, so a second circle behind the tag would just be a redundant badge
+                  where every other selected row in the app has plain icon+text instead. */}
+                  <ProfileChip profile={profile} filled={!selected} />
+                  <Text
+                    style={[
+                      pickerMenuStyles.rowLabel,
+                      {
+                        color: selected ? getContrastColor(rowColor) : fg
+                      }
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {profile.name}
+                  </Text>
+                </View>
+              </TouchableRipple>
+            </Fragment>
+          )
+        })}
+      </View>
     </PickerMenu>
   )
 }

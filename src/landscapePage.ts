@@ -8,10 +8,8 @@ import { type EdgeInsets } from 'react-native-safe-area-context'
 // A page's padding from the edges of its column.
 export const CONTENT_SIDE = 20
 // What the page keeps clear of beside it: the arrow's 8pt from the edge, its 40pt box in Paper's 6pt margins. The same on both
-// sides, so the page is centered.
+// sides, so the page is centered, and clear of Edit Profile's Done, a button of the same size in the other corner.
 export const BACK_GUTTER = 60
-// The same for a page with Done in the other corner (Edit Profile): its label, its own margins and 8pt from the edge.
-export const DONE_GUTTER = 92
 // The page's first line is the arrow's: its box's height, 8pt and that margin down.
 export const FIRST_LINE_TOP = 14
 export const FIRST_LINE_HEIGHT = 40

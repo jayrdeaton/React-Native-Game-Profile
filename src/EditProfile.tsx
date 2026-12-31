@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { EDIT_ROW_INSET, EditProfileColorsContext, EditProfileRow, SectionLabel } from './EditProfileSection'
 import { IdentityChip } from './IdentityChip'
-import { CONTENT_SIDE, DONE_GUTTER, FIRST_LINE_HEIGHT, FIRST_LINE_TOP, landscapeSide } from './landscapePage'
+import { BACK_GUTTER, CONTENT_SIDE, FIRST_LINE_HEIGHT, FIRST_LINE_TOP, landscapeSide } from './landscapePage'
 import { useProfileSwatchRenderer } from './ProfileColorContext'
 import { isValidTag, MAX_PROFILE_NAME_LENGTH } from './profilesValidation'
 import { drawSwatch, SwatchLayer } from './SwatchLayer'
@@ -116,8 +116,8 @@ interface EditProfileProps {
   extra?: ReactNode
   fg: string
   fgMuted: string
-  // The host's own text color, where it gave one (a backdrop of its own): Done and an invalid tag's hint
-  // are drawn in it, where the theme's primary and danger may not read.
+  // The host's own text color, where it gave one (a backdrop of its own): an invalid tag's hint is drawn
+  // in it, where the theme's danger may not read.
   hostFg?: string
   titleVariant: 'displayLarge' | 'displayMedium' | 'displaySmall' | 'headlineLarge' | 'headlineMedium' | 'headlineSmall' | 'titleLarge' | 'titleMedium' | 'titleSmall' | 'labelLarge' | 'labelMedium' | 'labelSmall' | 'bodyLarge' | 'bodyMedium' | 'bodySmall'
   colorPreview?: (hex: string) => string
@@ -125,7 +125,7 @@ interface EditProfileProps {
 
 // What EditProfileScreen draws for one profile (Jay, 2026-11-20, picked from three mockups over the
 // roster's inline edit row, which hid the tag in an invisible field behind the color circle): the
-// back arrow and title with Done on the right, the profile's chip big at the top as it will look,
+// back arrow and title with Done (a check) on the right, the profile's chip big at the top as it will look,
 // then Name, Tag (a field you can see, with what it takes and what it's for) and Color (the swatch
 // grid on the screen, not in a popover), Favorite in the tag's row (favorites.ts: a favorite leads every
 // list), Owner under it in a game that has a use for one (owner.ts), and Delete Profile at the bottom for a saved profile.
@@ -144,7 +144,7 @@ export function EditProfile({ isNew, draftName, onNameChange, draftTag, onTagCha
   const { title: lettering } = useLettering()
   const { width: windowWidth, height: windowHeight } = useWindowDimensions()
   const landscape = windowWidth > windowHeight
-  const side = landscape ? landscapeSide(windowWidth, insets, DONE_GUTTER) : null
+  const side = landscape ? landscapeSide(windowWidth, insets, BACK_GUTTER) : null
   const textColors = useMemo(() => ({ fg, fgMuted }), [fg, fgMuted])
   const register = useFocusChain()
   const name = register()
@@ -176,9 +176,9 @@ export function EditProfile({ isNew, draftName, onNameChange, draftTag, onTagCha
         corner holds still as the roster gives way to this screen. */}
         <IconButton icon='arrow-left' iconColor={fg} size={24} onPress={onDone} accessibilityLabel='Back' />
         {!landscape && title}
-        <Button mode='text' onPress={onDone} textColor={hostFg ?? colors.primary} labelStyle={styles.doneLabel} style={styles.done} accessibilityLabel='Done'>
-          Done
-        </Button>
+        {/* Done, as a check in the arrow's own color. The word was in the theme's primary, a player's color: yellow couldn't
+        be read on white, a shade of it that could was mustard, and plain black text didn't look like a button (Jay, 2026-12-31). */}
+        <IconButton icon='check' iconColor={fg} size={24} onPress={onDone} accessibilityLabel='Done' />
       </View>
 
       {/* Keeps the focused field above the keyboard; a tap on a swatch while a field is focused picks
@@ -287,7 +287,7 @@ function ColorGrid({ swatches, value, onChange, preview, ring, estimatedWidth }:
             // TouchableRipple takes one child, so a drawn swatch and its mark share a face that fills
             // the circle inside the ring (the pickers' color page does the same).
             return (
-              <TouchableRipple key={swatch.value} onPress={() => onChange(swatch.value)} borderless style={[styles.swatch, { borderRadius: size / 2, height: size, width: size }, drawing === null && { backgroundColor: swatchDisplay }, selected && { borderColor: ring, borderWidth: SWATCH_RING }]} accessibilityRole='radio' accessibilityLabel={swatch.label} accessibilityState={{ selected, checked: selected }}>
+              <TouchableRipple key={swatch.value} onPress={() => onChange(swatch.value)} borderless style={[styles.swatch, { borderRadius: size / 2, height: size, width: size }, drawing === null && { backgroundColor: swatchDisplay }, selected && { borderColor: ring, borderWidth: SWATCH_RING }]} accessibilityRole='radio' accessibilityLabel={swatch.label} accessibilityState={{ selected, checked: selected }} aria-checked={selected}>
                 {drawing !== null ? (
                   <View style={styles.swatchFace}>
                     <SwatchLayer size={drawnSize}>{drawing}</SwatchLayer>
@@ -342,13 +342,6 @@ const styles = StyleSheet.create({
   delete: {
     alignSelf: 'center',
     marginTop: 12
-  },
-  done: {
-    marginRight: 6
-  },
-  doneLabel: {
-    fontSize: 16,
-    fontWeight: '700'
   },
   // Its row's padding hangs past the tag field, which is 12pt shorter, so the label and the hint stay as
   // close to the field as Name's; and past the form's right edge by the row's own inset (EDIT_ROW_INSET),
