@@ -14,7 +14,10 @@ import type { Profile } from '../types'
 jest.mock('@rific/auto-paper', () => ({
   useAutoPaperTheme: jest.fn(() => ({ dark: false, colors: { danger: '#B00020' } })),
   getContrastColor: jest.fn((color: string) => `contrast(${color})`),
-  defaultColors: Array.from({ length: 20 }, (_, i) => ({ label: `Color ${i}`, value: `#0000${i.toString(16).padStart(2, '0')}` })),
+  defaultColors: Array.from({ length: 20 }, (_, i) => ({ label: `Color ${i}`, value: `#0000${i.toString(16).padStart(2, '0')}` }))
+}))
+// A pass-through, like the react-native mock's ScrollView.
+jest.mock('@rific/scroll-view/fading', () => ({
   FadingScrollView: jest.fn((props: { children?: unknown }) => props.children ?? null)
 }))
 

@@ -1,6 +1,7 @@
-import { defaultColors, FadingScrollView, getContrastColor, useAutoPaperTheme } from '@rific/auto-paper'
+import { defaultColors, getContrastColor, useAutoPaperTheme } from '@rific/auto-paper'
 import { Button, IconButton, TouchableRipple } from '@rific/feedback-press'
 import { useFocusChain } from '@rific/focus-chain'
+import { FadingScrollView } from '@rific/scroll-view/fading'
 import { useLettering } from '@tastic/hud/chrome'
 import { type ReactNode, useMemo, useState } from 'react'
 import { KeyboardAvoidingView, type LayoutChangeEvent, Platform, StyleSheet, useWindowDimensions, View } from 'react-native'
@@ -101,6 +102,10 @@ interface EditProfileProps {
   startColor: string
   draftFavorite: boolean
   onFavoriteChange: (favorite: boolean) => void
+  draftOwner: boolean
+  onOwnerChange: (owner: boolean) => void
+  // No Owner row without it (EditProfileScreen's `ownerCaption`).
+  ownerCaption?: string
   // Saves the draft and leaves the screen. The back arrow, Done and the tag field's Return all do
   // this; a swipe back or a back button saves too, as the screen goes (EditProfileScreen's unmount
   // flush and commitPendingEdit): nothing typed is ever lost.
@@ -123,7 +128,7 @@ interface EditProfileProps {
 // back arrow and title with Done on the right, the profile's chip big at the top as it will look,
 // then Name, Tag (a field you can see, with what it takes and what it's for) and Color (the swatch
 // grid on the screen, not in a popover), Favorite in the tag's row (favorites.ts: a favorite leads every
-// list), and Delete Profile at the bottom for a saved profile.
+// list), Owner under it in a game that has a use for one (owner.ts), and Delete Profile at the bottom for a saved profile.
 // Return goes Name to Tag, and Tag's Return finishes. Presentational: EditProfileScreen holds the
 // drafts and the saving. Not exported from index.ts.
 //
@@ -132,7 +137,7 @@ interface EditProfileProps {
 // runs the window's whole height. Its title shares the chip's row, at the chip's left, where a line
 // of its own would leave the fields lower than the band did. One element tree either way, so turning
 // the phone remounts no field.
-export function EditProfile({ isNew, draftName, onNameChange, draftTag, onTagChange, draftColor, onColorChange, startColor, draftFavorite, onFavoriteChange, onDone, onDelete, extra, fg, fgMuted, hostFg, titleVariant, colorPreview }: EditProfileProps) {
+export function EditProfile({ isNew, draftName, onNameChange, draftTag, onTagChange, draftColor, onColorChange, startColor, draftFavorite, onFavoriteChange, draftOwner, onOwnerChange, ownerCaption, onDone, onDelete, extra, fg, fgMuted, hostFg, titleVariant, colorPreview }: EditProfileProps) {
   const { colors } = useAutoPaperTheme()
   const insets = useSafeAreaInsets()
   // The title in the game's own lettering, as the roster's (ProfilesManager).
@@ -210,6 +215,14 @@ export function EditProfile({ isNew, draftName, onNameChange, draftTag, onTagCha
                 </View>
               </View>
               <Text style={[styles.hint, { color: tagInvalid ? (hostFg ?? colors.danger) : fgMuted }]}>{TAG_HINT}</Text>
+              {/* A line of its own: a phone's tag row has no room for a third control. */}
+              {ownerCaption !== undefined && (
+                <View style={styles.owner}>
+                  <EditProfileColorsContext.Provider value={textColors}>
+                    <EditProfileRow icon={draftOwner ? 'crown' : 'crown-outline'} tone={draftOwner ? 'on' : 'off'} checked={draftOwner} label='Owner' caption={ownerCaption} onPress={() => onOwnerChange(!draftOwner)} testID='profile-owner' />
+                  </EditProfileColorsContext.Provider>
+                </View>
+              )}
             </View>
 
             <View style={styles.section}>
@@ -367,6 +380,10 @@ const styles = StyleSheet.create({
   hint: {
     fontSize: 13,
     lineHeight: 18
+  },
+  // Pulled out by the row's inset, as Favorite is, so its badge and text stay in line with the fields.
+  owner: {
+    marginHorizontal: -EDIT_ROW_INSET
   },
   screen: {
     flex: 1

@@ -163,6 +163,22 @@ describe('sharedProfileStore - native module available', () => {
     expect(setSharedJSON).toHaveBeenCalledWith(GROUP_ID, 'sharedProfiles', JSON.stringify([VALID_PROFILE, OTHER_VALID_PROFILE]))
   })
 
+  // What the shell's and HexFleet's useProfiles save when a second profile is marked: their own map over the roster, not
+  // profilesReducer's. Saved as it came, the old owner had the mark back at the next launch.
+  it('saveSharedProfiles saves one owner, the one marked last', async () => {
+    setSharedJSON.mockResolvedValue(undefined)
+    getSharedJSON.mockResolvedValue(null)
+    const store = require('../sharedProfileStore')
+    await store.saveSharedProfiles(GROUP_ID, [
+      { ...VALID_PROFILE, owner: true },
+      { ...OTHER_VALID_PROFILE, owner: true }
+    ])
+    expect(JSON.parse(setSharedJSON.mock.calls[0][2])).toEqual([
+      { ...VALID_PROFILE, owner: false },
+      { ...OTHER_VALID_PROFILE, owner: true }
+    ])
+  })
+
   it('saveSharedProfiles swallows a native write error instead of throwing', async () => {
     setSharedJSON.mockRejectedValue(new Error('app group write failed'))
     const store = require('../sharedProfileStore')

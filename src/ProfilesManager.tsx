@@ -1,5 +1,6 @@
-import { FadingScrollView, useAutoPaperTheme } from '@rific/auto-paper'
+import { useAutoPaperTheme } from '@rific/auto-paper'
 import { TouchableRipple } from '@rific/feedback-press'
+import { FadingScrollView } from '@rific/scroll-view/fading'
 import { useLettering } from '@tastic/hud/chrome'
 import { ReactNode, useMemo } from 'react'
 import { StyleSheet, useWindowDimensions, View } from 'react-native'
@@ -9,6 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { NEW_PROFILE_ID } from './EditProfileScreen'
 import { groupProfiles, hasFavoritesDivider } from './favorites'
 import { BACK_GUTTER, CONTENT_SIDE, FIRST_LINE_HEIGHT, FIRST_LINE_TOP, landscapeSide } from './landscapePage'
+import { getOwner } from './owner'
 import { ProfileChip } from './ProfileChip'
 import { Profile } from './types'
 
@@ -50,7 +52,8 @@ const profileRow = (profile: Profile): Row => ({ kind: 'profile', profile })
 
 // The profile roster: a chip and name per profile, the favorites first and everyone else under a
 // hairline (see favorites.ts), New Profile last. A favorite's row ends in a star, a mark and not a
-// button: it's set on the profile's own screen, as everything about it is. Tapping a row
+// button: it's set on the profile's own screen, as everything about it is. The device's owner has a crown
+// before it (owner.ts), the same kind of mark. Tapping a row
 // opens that profile's Edit Profile screen through `onEdit`, which the game wires to its navigation
 // (Jay, 2026-11-20: a real screen, with its own transition, address and back gestures; it was a swap
 // inside this component for a few hours the same day). No navigation of its own: data in
@@ -72,6 +75,7 @@ export function ProfilesManager({ profiles, onEdit, headerLeft, fg: fgOverride, 
   const side = landscape ? landscapeSide(width, insets, headerLeft ? BACK_GUTTER : CONTENT_SIDE, maxContentWidth) : CONTENT_SIDE
 
   const groups = useMemo(() => groupProfiles(profiles), [profiles])
+  const ownerId = getOwner(profiles)?.id
   const rows: Row[] = [...groups.favorites.map(profileRow), ...(hasFavoritesDivider(groups) ? [{ kind: 'divider' } as const] : []), ...groups.others.map(profileRow), { kind: 'new' }]
 
   const title = (
@@ -114,13 +118,15 @@ export function ProfilesManager({ profiles, onEdit, headerLeft, fg: fgOverride, 
           // before it's confirmed.
           const { profile } = row
           const favorite = profile.favorite === true
+          const owner = profile.id === ownerId
           return (
-            <TouchableRipple key={profile.id} onPress={() => onEdit(profile.id)} style={styles.row} accessibilityRole='button' accessibilityLabel={favorite ? `${profile.name}, favorite` : profile.name}>
+            <TouchableRipple key={profile.id} onPress={() => onEdit(profile.id)} style={styles.row} accessibilityRole='button' accessibilityLabel={[profile.name, owner && 'owner', favorite && 'favorite'].filter(Boolean).join(', ')}>
               <View style={styles.rowInner}>
                 <ProfileChip profile={profile} size={CHIP_SIZE} />
                 <Text variant='bodyLarge' style={[styles.rowName, { color: fg }]} numberOfLines={1}>
                   {profile.name}
                 </Text>
+                {owner && <Icon source='crown' size={20} color={fg} />}
                 {favorite && <Icon source='star' size={20} color={fg} />}
               </View>
             </TouchableRipple>

@@ -19,6 +19,7 @@ interface Profile {
   color: string
   tag: string
   favorite?: boolean
+  owner?: boolean
   createdAt: number
   updatedAt: number
 }
@@ -34,6 +35,13 @@ see its own doc comment for why that component is generic over your own `Profile
 
 - **`Profile`**: the base identity type described above. `favorite` keeps a profile at the top of every
   list; it's part of the shared roster like the rest, so it's marked once for every app on the device.
+  `owner` marks the device's owner, one profile at most, shared the same way: read it with `getOwner`.
+- **`getOwner(profiles)`**: the profile marked as the device's owner, or `null` while nobody is. It's for
+  what a device has only one of, such as Game Center, whose player is the Apple account signed in on it:
+  a game reports this profile's achievements there and nobody else's (`@tastic/achievements/game-center`'s
+  `useGameCenterAchievements`). `profilesReducer` moves the mark: giving it to one profile, by `update`
+  or `add`, takes it from whoever had it. `saveSharedProfiles` saves one owner too, so a roster you
+  build yourself for `syncToShared` can hold both marks: the profile with the latest `updatedAt` keeps it.
 - **`groupProfiles(profiles)`**: the one order every list of profiles has, as `{ favorites, others }`
   (a `ProfileGroups`), each alphabetical by name, the profiles handed back as they came. `ProfilePicker`
   and `ProfilesManager` draw the favorites, a divider (with both groups only) and then the rest; use it
@@ -166,7 +174,7 @@ see its own doc comment for why that component is generic over your own `Profile
   under a hairline, each alphabetical, with New Profile last. Tapping a row calls `onEdit(profileId)` with its id, and New Profile calls it with
   `NEW_PROFILE_ID` (`'new'`): wire it to a push of your edit route (see "Routed screens" below), the
   same way hud's Settings takes `onShowProfiles`. Nothing is edited on the list; a favorite's row ends
-  in a star, set on the profile's own screen. No navigation of its
+  in a star, and the device's owner's in a crown before it, both set on the profile's own screen. No navigation of its
   own (no router, no back button) - a host app renders it as a routed screen's body. Optional
   `ProfilesManagerProps`: `headerLeft` (a node rendered before the "Profiles" title, e.g. a back
   button), `fg` (the text color, black/white by appearance when omitted), `titleVariant` (a Paper
@@ -181,7 +189,8 @@ see its own doc comment for why that component is generic over your own `Profile
   chip big at the top as it will look, then **Name** (with a hint: "Only friends you invite online see
   your name."), **Tag** (a field you can see, with a hint: up to
   3 letters or an emoji, drawn on the profile's color, and what strangers see wherever they can see
-  you, instead of the name) with a **Favorite** switch in its row ("Keep at top"), and **Color** (the
+  you, instead of the name) with a **Favorite** switch in its row ("Keep at top"), an **Owner** switch under them
+  where you pass `ownerCaption`, and **Color** (the
   swatch grid on the screen, drawn through `ProfileColorProvider`'s `preview` and `renderSwatch`), and
   Delete Profile at the bottom of a saved profile, behind `@tastic/hud`'s destructive `ConfirmDialog`. The tag follows the name's first letter
   until it's typed into. Return goes from Name to Tag, and Tag's Return finishes. The back arrow,
@@ -197,13 +206,15 @@ see its own doc comment for why that component is generic over your own `Profile
   `profileId` (a profile's id, or `NEW_PROFILE_ID`; an id the roster doesn't have leaves at once
   through `onBack`, saving nothing), `profiles` (render the screen once the roster has loaded),
   `defaultColor` (a new profile's color, required), `onCreate(patch)` and `onSave(id, patch)` (a
-  `ProfileEditPatch`, `{ name, color, tag, favorite }`: compose any extra required fields of your own profile
-  shape in your own closure), `onDelete(id)` (fires only after the confirmation, then `onBack`: clear
+  `ProfileEditPatch`, `{ name, color, tag, favorite, owner? }`, with `owner` there only when its switch changed
+  it: hand it on whole, and compose any extra required fields of your own profile shape in your own closure), `onDelete(id)` (fires only after the confirmation, then `onBack`: clear
   anything else you key by profile id there) and `onBack` (leave the screen), plus optional
   `fg`/`fgMuted` (text colors; with `fg` alone the muted text is `fg` muted and Done is drawn in `fg`), `bg` (black/white by appearance by default, as `ProfilesScreen`'s;
   `'transparent'` over your own backdrop), `titleVariant` (default `'headlineSmall'`, with a game's
   title lettering laid over it, as the roster's), `colorPreview` (what the screen draws for a
-  color; defaults to `ProfileColorProvider`'s `preview`), `sections` (a game's own sections for a
+  color; defaults to `ProfileColorProvider`'s `preview`), `ownerCaption` (draws the Owner switch, with this
+  as its one-line caption, such as 'Earns Game Center achievements'; omit it in a game, or on a
+  platform, that does nothing with the owner), `sections` (a game's own sections for a
   saved profile, `(profile) => ReactNode`, drawn under Color and above Delete Profile:
   `@tastic/profile/online`'s `ProfileOnlineSection`, say) and `ref`, an `EditProfileScreenHandle` whose
   `commitPendingEdit()` saves the draft now: for a router that keeps a screen it has left mounted,
@@ -395,9 +406,9 @@ so a host app plugs the reducer(s) into whatever store it already has:
 - **`profilesActions` / `profilesReducer` / `createProfileRecord`**: the base roster as a reducer:
   `add`/`update`/`remove`/`setAll` actions, plus `createProfileRecord(input)` to mint a complete
   `Profile` (id + timestamps) ready to dispatch via `profilesActions.add`. `add(profile)` appends
-  it, `update({ id, patch })` (an `UpdateProfilePayload`, `patch` being any of `name`/`color`/`tag`/`favorite`)
+  it, `update({ id, patch })` (an `UpdateProfilePayload`, `patch` being any of `name`/`color`/`tag`/`favorite`/`owner`)
   merges the patch and stamps `updatedAt`, `remove(id)` drops one, and `setAll(profiles)` replaces
-  the roster. `createProfileRecord` takes a `CreateProfileInput` (`{ name, color, tag, favorite? }`).
+  the roster. `createProfileRecord` takes a `CreateProfileInput` (`{ name, color, tag, favorite?, owner? }`).
 - **`createProfileExtensionSlice<TExtension>(namespace)`**: a factory for a host app's own
   per-profile extension fields (a control scheme, a key scheme, ...): returns a
   `{ actions: { set, remove }, reducer }` pair over a plain `Record<profileId, TExtension>`
@@ -675,8 +686,9 @@ None of these are bundled:
 
 - `react` >=19.0.0, `react-native` >=0.76.0, `react-native-paper` >=5.0.0,
   `react-native-safe-area-context` >=4.0.0
-- `@rific/auto-paper` >=0.13.0 (`defaultColors`, `FadingScrollView`, `getContrastColor`,
-  `useAutoPaperTheme`)
+- `@rific/auto-paper` >=0.13.0 (`defaultColors`, `getContrastColor`, `useAutoPaperTheme`)
+- `@rific/scroll-view` >=1.3.0 (`FadingScrollView`, from `@rific/scroll-view/fading`, which needs no
+  `react-native-keyboard-controller`)
 - `@rific/feedback-press` >=0.10.0 (`Button`, `IconButton`, `TouchableRipple`)
 - `@rific/focus-chain` >=0.4.0 (`useFocusChain`)
 - `@rific/toaster` >=0.4.0 (`useToast`)

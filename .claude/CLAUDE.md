@@ -15,7 +15,7 @@ npm run build        # tsup, outputs CJS + ESM + types to dist/
 npm run build:watch  # tsup --watch
 npm run lint         # ESLint
 npm run fix          # ESLint --fix
-npm test             # Jest (458 tests)
+npm test             # Jest (488 tests)
 npm run test:watch   # Jest in watch mode
 npm run typecheck    # TypeScript type check (tsc --noEmit)
 npm run verify       # lint + test + typecheck + build, in that order
@@ -38,8 +38,9 @@ npm run release:patch   # npm version patch && git push --follow-tags (or releas
 ```
 src/
   index.ts                  - all public exports
-  types.ts                  - Profile interface: id, name, color, tag, favorite?, createdAt, updatedAt
+  types.ts                  - Profile interface: id, name, color, tag, favorite?, owner?, createdAt, updatedAt
   favorites.ts              - groupProfiles: the one order every list of profiles has (favorites, then everyone else, each alphabetical); hasFavoritesDivider (internal)
+  owner.ts                  - getOwner: the profile marked as the device's owner, or null (see "The device's owner" below)
   profilesValidation.ts     - MAX_PROFILE_NAME_LENGTH/MAX_TAG_LENGTH, isValidTag (plain chars or one ZWJ-joined emoji), isValidProfile (base-fields-only validator)
   sharedProfileStore.ts     - optional cross-app roster via a native iOS App Group, or localStorage on the web (see "The web roster" below); lazily/optionally resolves expo-modules-core's TasticProfile native module, degrades to unavailable (empty reads, no-op writes) on Android. readSharedProfiles tells a failed read (null) from an empty roster ([]); subscribeSharedProfiles delivers another tab's save on the web
   seatColorClash.ts         - avoidSeatColorClash: the two-seat overload plus ordered party colors moved to unused defaults for display
@@ -96,6 +97,7 @@ From `src/index.ts`:
 - `ProfilePicker` - generic selection-popover component (see Architecture above). `takenId?` disables one other seat's profile; `takenIds?: readonly string[]` disables several, skipping the picker's own selection. `colorSection.takenValues?: readonly string[]` marks several other seats' swatches unavailable in a party lobby. Placement seam for hosts inside a fake-rotated frame (a View turned +-90deg on a portrait-locked OS, where `useAutoAlign`'s window-relative measurement picks the wrong side): optional `alignOverride?: ProfilePickerAlignResult` (substitutes the whole placement - align/verticalAlign/maxHeight/measured/triggerRef; a forced `align` prop still beats its `align`). It mirrors `@tastic/hud`'s `InlineColorPicker`. A `rotation?: PopoverRotation` prop (forwarded to `useAutoAlign`) went on 2026-11-17, with hud 0.34 dropping `useAutoAlign`'s `rotation` argument and the `PopoverRotation` type.
 - `OptionPicker`, `OptionPickerOption`, `getOptionPickerContentSize(options | optionCount, colorSection?)` - ProfilePicker's chip button for a list of options instead of profiles (see "The seat button" below)
 - `groupProfiles(profiles)`, `ProfileGroups` - every list's order (see "Favorites" below)
+- `getOwner(profiles)` - the device's owner, or null (see "The device's owner" below)
 - `getProfilePickerContentSize(profiles | profileCount, hasManageRow?)`, `ProfilePickerContentSize`, `ProfilePickerAlignResult` - the popover's `{ width, height }` as the component feeds it to `useAutoAlign` (the single formula; it omits the menu's 2pt border and the Manage divider, ~13pt, so it is a placement estimate), so a host sizing its own `alignOverride` hook can't drift; `ProfilePickerAlignResult` is declared locally (structurally identical to `@tastic/hud` >= 0.12.0's `AlignResult`, which the peer range `>=0.8.0` doesn't guarantee exists), so hud's own `AlignResult` is assignable to it.
 - `ProfilesManager`, `ProfilesManagerProps` - the roster (`profiles`, `onEdit(profileId)`, `headerLeft?`, `fg?`, `titleVariant?`, `maxContentWidth?`, its title in a game's title lettering, see "The screens' titles in a game's lettering" below); nothing is edited on it, so it has no handle any more (`ProfilesManagerHandle` and `commitPendingEdit` moved to the edit screen, 2026-11-20).
 - `EditProfileScreen`, `EditProfileScreenProps`, `EditProfileScreenHandle`, `NEW_PROFILE_ID`, `ProfileEditPatch` - one profile's screen for a game's route (see "The Edit Profile screen" below). `EditProfileScreenHandle.commitPendingEdit()` saves the draft now, for a router that keeps a screen it has left mounted (expo-router unmounts it, so the unmount save covers it there; checked on the web). `ProfileEditPatch` (`name`/`color`/`tag`) is the shape `onCreate`/`onSave` take (exported from `ProfilesManager.tsx` from the `ProfilesScreen` extraction until 2026-11-20).
@@ -116,7 +118,8 @@ From `src/index.ts`:
 The ranges are `package.json`'s `peerDependencies`; keep this list in step with it (it had drifted to auto-paper >=0.9.0 and hud >=0.1.3 until 2026-10-17).
 
 - `react` >=19.0.0, `react-native` >=0.76.0, `react-native-paper` >=5.0.0, `react-native-safe-area-context` >=4.0.0 - required
-- `@rific/auto-paper` >=0.13.0 (`defaultColors`, `FadingScrollView`, `getContrastColor`, `useAutoPaperTheme`) - required
+- `@rific/auto-paper` >=0.13.0 (`defaultColors`, `getContrastColor`, `useAutoPaperTheme`) - required
+- `@rific/scroll-view` >=1.3.0 (`FadingScrollView`, from its `./fading` entry point; it lived in auto-paper until 2026-12-30) - required
 - `@rific/feedback-press` >=0.10.0 (`Button`, `IconButton`, `TouchableRipple`) - required
 - `@rific/focus-chain` >=0.4.0 (`useFocusChain`) - required
 - `@rific/toaster` >=0.4.0 (`useToast`) - required
@@ -128,7 +131,7 @@ The ranges are `package.json`'s `peerDependencies`; keep this list in step with 
 
 - Framework: Jest (`@infinitetoken/jest-config/react-native`), jsdom environment
 - Mocks in `src/__mocks__/` for `react-native`, `react-native-paper`; the suites that need hud mock `@tastic/hud/chrome` (the specifier the source imports)
-- 458 tests across 21 suites (2026-12-14)
+- 488 tests across 22 suites (2026-12-30)
 - Coverage (measured 2026-09-15): **100 / 94.44 / 98.41 / 100** (statements/branches/functions/lines),
   against the shared preset's 70% floor on all four metrics - no local `coverageThreshold` override.
   Branch gaps are in `ProfilesManager.tsx` (lines 88, 108-115, 208-235); the one function gap is
@@ -255,7 +258,7 @@ For Solitaire's Home (Jay: a color swatch beside the profile dropdown didn't rea
 - **Plain fg for two labels (2026-10-16, Jay took the advice):** the chip trigger's name and chevron, and the Manage label (every picker with `onManage`, not only the chip one), are drawn in `fg` (white/black by `dark`) instead of `color`: a muted accent on black read dim, Manage almost disabled. The accent stays on the chip, the Manage icon, the border, the caret and the dividers. The PLAIN trigger keeps its name in `color`, which is what tells a multi-seat game's seats apart.
 - **Known, not changed:** the selected swatch's ring is white in both modes (as in hud's `InlineColorPicker`), so on the light menu only the check marks it.
 - **Manage is pinned below the scrolling rows (0.14.1, Jay asked for it after 0.14.0):** the menu box is the scroller plus a footer (`menuFooter`: the divider and the Manage row, on the list page only), like a dialog's Done under its rows, so Manage is always reachable and the rows fade out above its divider. It used to be the list's last row and scrolled away with it. The heights are unchanged (the scroller drops its bottom padding, the footer carries it), so `getProfilePickerContentSize` is too. Seen in BoxHockey's web loadout at 402x520 with 14 profiles: 548pt of rows in a 269pt scroller, Manage pinned, the bottom fade on from the start. (A hidden Browser pane throttles React Native Web's resize-observer `onLayout`, so the fade can look missing until a frame is drawn; not a bug.) Pinned by `ProfilePicker.test.tsx`'s "is pinned below the scrolling rows" (fails with Manage back inside).
-- **The menu scrolls with auto-paper's `FadingScrollView`** (the dialogs' edge fade), inside a plain View that carries the box (background, border, max height), so only the rows fade. That raised the `@rific/auto-paper` peer to `>=0.13.0`; without a `maskedView` on the app's auto-paper Provider it scrolls with no fade on iOS/Android.
+- **The menu scrolls with `@rific/scroll-view/fading`'s `FadingScrollView`** (the dialogs' edge fade), inside a plain View that carries the box (background, border, max height), so only the rows fade. Without a `maskedView` on the app's `FadingScrollConfigProvider` it scrolls with no fade on iOS.
 - **`ProfilesManager`'s edit row now has `zIndex: 1`.** Its color popover lives inside the row, and a zIndex only orders siblings of one parent (React Native Web also gives every positioned view its own stacking context), so every row after the edited one was drawn over the open swatches (Jay found it in Solitaire's Profiles screen: the Kid and New Profile rows across Dad's popover). Older than this change. Pinned by `ProfilesManager.test.tsx`'s "edit row stacking" (fails without it).
 - **`IdentityChip`** (internal, `src/IdentityChip.tsx`): `ProfileChip`'s drawing taking the color as given, shared by `ProfileChip` and the chip trigger. A 3-character tag now draws at 0.32 of the chip instead of 0.4: three wide bold letters (DAD in DejaVu Serif Bold) are a whole chip wide at 0.4, and react-native-web ignores `adjustsFontSizeToFit`, so the web build cut them off ("D..."); `adjustsFontSizeToFit` stays the backstop on native.
 - Tests: `ProfilePicker.test.tsx`'s `colorSection` describe (chip props, null icon, triggerStyle, caret from the measured width, the Color row and its caption above the profile rows with no swatches on the list, the swap to the color page and back, the trigger starting on the list, the profile-color dot (and the check replacing it, none for the null selection), swatches drawn/checked case-insensitively, a press commits the raw color and doesn't close, exact page sizes) and `ProfileChip.test.tsx` (the 0.32 ratio). Seen in Solitaire's web build only (see its CLAUDE.md, "The player button").
@@ -276,7 +279,7 @@ Dev dependencies moved to Expo SDK 58, as toaster and auto-paper did on 2026-10-
 
 ## The roster's edge fade (2026-10-16)
 
-`ProfilesManager`'s rows scroll in `@rific/auto-paper`'s `FadingScrollView` (the peer floor, 0.13.0, already has it), so they fade out at an edge while there is more past it, like the Settings sheet, `ProfilePicker`'s rows and `@tastic/hud`'s `BaseStatsScreen` (Jay: every scrolling screen alike). `keyboardShouldPersistTaps` and the hidden indicator pass straight through to its ScrollView. On iOS/Android it only fades when the host hands auto-paper's Provider a `maskedView`; without one the rows just scroll. `ProfilesManager.test.tsx` mocks it as a pass-through and pins it. A color popover that opens over a faded band would fade with it, since it sits inside the scroll content (reasoned, not seen). Released in 0.15.0.
+`ProfilesManager`'s rows scroll in `@rific/scroll-view/fading`'s `FadingScrollView`, so they fade out at an edge while there is more past it, like the Settings sheet, `ProfilePicker`'s rows and `@tastic/hud`'s `BaseStatsScreen` (Jay: every scrolling screen alike). `keyboardShouldPersistTaps` and the hidden indicator pass straight through to its ScrollView. On iOS/Android it only fades when the host hands auto-paper's Provider a `maskedView`; without one the rows just scroll. `ProfilesManager.test.tsx` mocks it as a pass-through and pins it. A color popover that opens over a faded band would fade with it, since it sits inside the scroll content (reasoned, not seen). Released in 0.15.0.
 
 ## Bug fixes (2026-10-15)
 
@@ -476,3 +479,16 @@ Jay, 2026-12-27: a deleted profile takes its stats and unlocks with it in every 
 - **The web's failed-write latch is per key now,** or recording a deletion would have lifted the roster's.
 - **Reading it is the app's:** `onDeleted` on `useSharedProfilesSync`, and `readDeletedProfiles` at launch. `@tastic/shell` does both; HexFleet has its own roster provider and doesn't yet.
 - **Android** has no shared store, so a deletion there stays in its own app, as rosters do.
+
+## The device's owner (2026-12-30, not released)
+
+Jay, on Game Center, which has one player per device (the Apple account signed in on it) where a device has many profiles: one profile per device reports to it, marked by "a default, or owner, crown button or something" beside Favorite. The reporting is `@tastic/achievements/game-center`'s `useGameCenterAchievements`; what's left is in that repo's TODO.md, "Game Center".
+
+- **`Profile.owner?: boolean`**, in the shared roster as `favorite` is, so on iOS it's marked once for every game. `isValidProfile` doesn't read it.
+- **One at most, kept in two places:** `profilesReducer` (`update` or `add` with `owner: true` takes it from whoever had it), and `saveSharedProfiles` (`withOneOwner`). The second is needed because every host builds the roster it hands `syncToShared` itself, a map over its profiles beside the dispatch, not the reducer's result: the first web run of this saved two owners, and the old one was the owner again after a reload. Of two marks the latest `updatedAt` wins, in `getOwner` too, and every host stamps it.
+- **It means Game Center and nothing else.** It isn't who a seat starts on (still the last one picked) and changes no list's order.
+- **The Owner row is opt-in** (`EditProfileScreen`'s `ownerCaption`, which is also its caption): in a game with no Game Center, on Android and on the web it would be a switch that does nothing. It has a line of its own under the tag's hint, since a phone's tag row has no room beside Favorite.
+- **`ProfileEditPatch.owner` is there only when the row changed it.** Favorite is always in the patch; the owner's mark can move to another profile while this screen is open (another game, the shared roster), and a save of a new name would take it back.
+- **The roster marks the owner with a crown** before a favorite's star, in every game, including one with no Owner row.
+- **Tests:** `owner.test.ts`, "Owner" in `EditProfileScreen.test.tsx`, the crown in `ProfilesManager.test.tsx`, "saves one owner" in `sharedProfileStore.test.ts`.
+- **Seen on AlphaTastic's web build** (402x874 dark, a scratch copy with these sources and `ownerCaption` passed by hand in the shell's route): the row off and on, the crown moving from one profile to another and holding through a reload. Not seen on a device, or in landscape.

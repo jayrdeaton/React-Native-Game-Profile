@@ -1,5 +1,6 @@
-import { FadingScrollView, getContrastColor } from '@rific/auto-paper'
+import { getContrastColor } from '@rific/auto-paper'
 import { TouchableRipple } from '@rific/feedback-press'
+import { FadingScrollView } from '@rific/scroll-view/fading'
 import type { PopoverHost } from '@tastic/hud/chrome'
 import { PopoverBody, useAutoAlign } from '@tastic/hud/chrome'
 import { act, render } from '@testing-library/react'
@@ -31,7 +32,10 @@ jest.mock('@rific/auto-paper', () => ({
   useAutoPaperTheme: jest.fn(() => ({ dark: false, colors: { danger: '#B00020' } })),
   getContrastColor: jest.fn((color: string) => `contrast(${color})`),
   // 20 colors, like the real palette, so the color section's grid is the real 5 x 4.
-  defaultColors: Array.from({ length: 20 }, (_, i) => ({ label: `Color ${i}`, value: `#0000${i.toString(16).padStart(2, '0')}` })),
+  defaultColors: Array.from({ length: 20 }, (_, i) => ({ label: `Color ${i}`, value: `#0000${i.toString(16).padStart(2, '0')}` }))
+}))
+// A pass-through, like the react-native mock's ScrollView.
+jest.mock('@rific/scroll-view/fading', () => ({
   FadingScrollView: jest.fn((props: { children?: unknown }) => props.children ?? null)
 }))
 

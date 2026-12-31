@@ -14,6 +14,11 @@ export interface Profile {
   // Kept at the top of every list of profiles (favorites.ts). Part of the shared roster, like the rest, so it's marked once for
   // every game on the device. Absent until it's first marked.
   favorite?: boolean
+  // The device's owner: the one profile a game reports to Game Center, whose player is the Apple account signed in on the device
+  // (Jay, 2026-12-30). One profile at most (profilesReducer and
+  // saveSharedProfiles both keep it so), read through getOwner (owner.ts). Shared as favorite is, and
+  // absent until it's first marked.
+  owner?: boolean
   createdAt: number
   updatedAt: number
 }

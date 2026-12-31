@@ -6,6 +6,7 @@ import { StyleSheet, View } from 'react-native'
 
 import { EditProfile } from './EditProfile'
 import { mutedColor } from './mutedColor'
+import { getOwner } from './owner'
 import { useProfileColorPreview } from './ProfileColorContext'
 import { clampTag, isValidTag } from './profilesValidation'
 import { Profile } from './types'
@@ -26,6 +27,8 @@ export interface ProfileEditPatch {
   color: string
   tag: string
   favorite: boolean
+  // Only when the Owner row changed it, so saving anything else can't take the mark back from a profile given it since.
+  owner?: boolean
 }
 
 export interface EditProfileScreenHandle {
@@ -65,6 +68,10 @@ export interface EditProfileScreenProps {
   // What the screen draws for a color, its chip and every swatch. Defaults to ProfileColorProvider's
   // preview. Saved colors are untouched.
   colorPreview?: (hex: string) => string
+  // Draws the Owner row, under Tag, with this as its caption: what the game does with the device's owner (getOwner), on one
+  // line ('Earns Game Center achievements'). Omit it in a game that does nothing with the owner, and where it can't (Game
+  // Center on Android and the web), so the row never does nothing.
+  ownerCaption?: string
   // A game's own sections for a saved profile, drawn under Color and above Delete Profile, in the screen's text colors
   // (EditProfileSection, EditProfileRow, useEditProfileColors): @tastic/profile/online's ProfileOnlineSection, say. Not for a new profile
   sections?: (profile: Profile) => ReactNode
@@ -85,7 +92,7 @@ function deriveTag(name: string): string {
 // The back arrow, Done and the tag field's Return save and leave (onBack); a swipe back, Android's
 // back button or the browser's back leave through the router and save as the screen goes (Jay: they
 // all save). An empty name saves nothing. Deleting goes through hud's destructive ConfirmDialog.
-export function EditProfileScreen({ profileId, profiles, defaultColor, onCreate, onSave, onDelete, onBack, fg: fgOverride, fgMuted: fgMutedOverride, bg: bgOverride, titleVariant = 'headlineSmall', colorPreview: colorPreviewProp, sections, ref }: EditProfileScreenProps) {
+export function EditProfileScreen({ profileId, profiles, defaultColor, onCreate, onSave, onDelete, onBack, fg: fgOverride, fgMuted: fgMutedOverride, bg: bgOverride, titleVariant = 'headlineSmall', colorPreview: colorPreviewProp, ownerCaption, sections, ref }: EditProfileScreenProps) {
   const { dark } = useAutoPaperTheme()
   const { error: showErrorToast } = useToast()
   const contextColorPreview = useProfileColorPreview()
@@ -106,6 +113,10 @@ export function EditProfileScreen({ profileId, profiles, defaultColor, onCreate,
   const [draftColor, setDraftColor] = useState(() => profile?.color ?? defaultColor)
   const [draftTag, setDraftTag] = useState(() => profile?.tag ?? '')
   const [draftFavorite, setDraftFavorite] = useState(() => profile?.favorite === true)
+  // null until the Owner row is pressed: until then it shows the roster's own mark.
+  const [draftOwner, setDraftOwner] = useState<boolean | null>(null)
+  const isOwner = profile !== null && getOwner(profiles)?.id === profile.id
+  const owner = draftOwner ?? isOwner
   // The color the profile had as the screen opened (see EditProfile's editSwatches).
   const [startColor] = useState(() => profile?.color ?? defaultColor)
   // Whether the tag has been typed into: once it has, editing the name stops overwriting it (see
@@ -125,15 +136,15 @@ export function EditProfileScreen({ profileId, profiles, defaultColor, onCreate,
     const name = draftName.trim()
     if (!name) return
     const tagValid = isValidTag(draftTag)
-    const patch = { color: draftColor, favorite: draftFavorite, name, tag: tagValid ? draftTag : '' }
-    if (profile && patch.name === profile.name && patch.color === profile.color && patch.tag === profile.tag && patch.favorite === (profile.favorite === true)) return
+    const patch: ProfileEditPatch = { color: draftColor, favorite: draftFavorite, name, ...(owner !== isOwner && { owner }), tag: tagValid ? draftTag : '' }
+    if (profile && patch.name === profile.name && patch.color === profile.color && patch.tag === profile.tag && patch.favorite === (profile.favorite === true) && patch.owner === undefined) return
     finished.current = true
     // Only reachable through a tag loaded from storage (clampTag keeps the field from typing its way
     // into one): the field has shown it as an error, and this says why it didn't stick.
     if (draftTag && !tagValid) showErrorToast('Invalid tag', 'Use up to 3 letters or a single emoji')
     if (isNew) onCreate(patch)
     else onSave(profileId, patch)
-  }, [missing, draftName, draftTag, draftColor, draftFavorite, profile, isNew, profileId, onCreate, onSave, showErrorToast])
+  }, [missing, draftName, draftTag, draftColor, draftFavorite, owner, isOwner, profile, isNew, profileId, onCreate, onSave, showErrorToast])
 
   // Saves as the screen goes, however it goes (a swipe back, Android's back button, the browser's
   // back): through a ref to the latest save, so the effect runs its cleanup on unmount only, not on
@@ -186,7 +197,7 @@ export function EditProfileScreen({ profileId, profiles, defaultColor, onCreate,
 
   return (
     <View style={[styles.container, { backgroundColor: bg }]}>
-      {!missing && <EditProfile isNew={isNew} draftName={draftName} onNameChange={handleNameChange} draftTag={draftTag} onTagChange={handleTagChange} draftColor={draftColor} onColorChange={setDraftColor} startColor={startColor} draftFavorite={draftFavorite} onFavoriteChange={setDraftFavorite} onDone={handleDone} onDelete={profile ? () => setConfirmingDelete(true) : undefined} extra={profile && sections ? sections(profile) : undefined} fg={fg} fgMuted={fgMuted} hostFg={fgOverride} titleVariant={titleVariant} colorPreview={colorPreview} />}
+      {!missing && <EditProfile isNew={isNew} draftName={draftName} onNameChange={handleNameChange} draftTag={draftTag} onTagChange={handleTagChange} draftColor={draftColor} onColorChange={setDraftColor} startColor={startColor} draftFavorite={draftFavorite} onFavoriteChange={setDraftFavorite} draftOwner={owner} onOwnerChange={setDraftOwner} ownerCaption={ownerCaption} onDone={handleDone} onDelete={profile ? () => setConfirmingDelete(true) : undefined} extra={profile && sections ? sections(profile) : undefined} fg={fg} fgMuted={fgMuted} hostFg={fgOverride} titleVariant={titleVariant} colorPreview={colorPreview} />}
 
       {/* hud's ConfirmDialog, the one confirm card every app in the fleet uses (Jay, 2026-10-15: one
         look for every dialog), destructive. */}

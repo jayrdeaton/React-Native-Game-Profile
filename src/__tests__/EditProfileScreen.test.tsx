@@ -1,5 +1,6 @@
-import { FadingScrollView, useAutoPaperTheme } from '@rific/auto-paper'
+import { useAutoPaperTheme } from '@rific/auto-paper'
 import { Button, IconButton, TouchableRipple } from '@rific/feedback-press'
+import { FadingScrollView } from '@rific/scroll-view/fading'
 import { useToast } from '@rific/toaster'
 import { ConfirmDialog, useLettering } from '@tastic/hud/chrome'
 import { act, render } from '@testing-library/react'
@@ -27,11 +28,13 @@ jest.mock('../IdentityChip', () => ({
 // Name then Tag is this screen's own wiring.
 jest.mock('@rific/auto-paper', () => ({
   useAutoPaperTheme: jest.fn(),
-  // A pass-through, like the react-native mock's ScrollView below.
-  FadingScrollView: jest.fn(({ children }: any) => children ?? null),
   getContrastColor: jest.fn(() => '#FFFFFF'),
   // 20, like the real default list, with the real list's shape.
   defaultColors: Array.from({ length: 20 }, (_, i) => ({ label: `Color ${i}`, value: `#0000${String(i).padStart(2, '0')}` }))
+}))
+// A pass-through, like the react-native mock's ScrollView.
+jest.mock('@rific/scroll-view/fading', () => ({
+  FadingScrollView: jest.fn(({ children }: any) => children ?? null)
 }))
 
 jest.mock('@rific/feedback-press', () => {
@@ -349,6 +352,69 @@ describe('EditProfileScreen: Favorite', () => {
     act(() => lastTextInputProps('Name').onChangeText('Alicia'))
     act(() => lastButton('Done').onPress())
     expect(onSave.mock.calls[0][1].favorite).toBe(true)
+  })
+})
+
+// Jay, 2026-12-30: one profile per device goes to Game Center, "a default, or owner, crown button".
+describe('EditProfileScreen: Owner', () => {
+  const CAPTION = 'Earns Game Center achievements'
+  const BOB = createProfile({ id: 'b', name: 'Bob', color: '#222222' })
+  const row = () => findLastProps(mockTouchableRipple, (props) => props.testID === 'profile-owner')
+  const done = () => act(() => lastButton('Done').onPress())
+
+  it('is drawn only for a game that says what the owner is for', () => {
+    renderScreen({ profileId: 'a' })
+    expect(row()).toBeUndefined()
+  })
+
+  it("is a switch with the game's caption, showing whose the mark is", () => {
+    const first = renderScreen({ profileId: 'a', profiles: [ALICE, BOB], ownerCaption: CAPTION })
+    expect(row()).toMatchObject({ accessibilityRole: 'switch', accessibilityLabel: `Owner, ${CAPTION}`, accessibilityState: { checked: false, disabled: false } })
+    expect(findLastProps(mockIcon, (props) => props.source === 'crown-outline')).toBeDefined()
+    first.unmount()
+
+    renderScreen({ profileId: 'a', profiles: [{ ...ALICE, owner: true }, BOB], ownerCaption: CAPTION })
+    expect(row().accessibilityState.checked).toBe(true)
+    expect(findLastProps(mockIcon, (props) => props.source === 'crown')).toBeDefined()
+  })
+
+  it('is saved on its own, both ways, and not at all when pressed back to what it was', () => {
+    const first = renderScreen({ profileId: 'a', ownerCaption: CAPTION })
+    act(() => row().onPress())
+    done()
+    expect(first.onSave).toHaveBeenCalledWith('a', { name: 'Alice', color: '#111111', tag: '', favorite: false, owner: true })
+    first.unmount()
+
+    const owned = { ...ALICE, owner: true }
+    const second = renderScreen({ profileId: 'a', profiles: [owned], ownerCaption: CAPTION })
+    act(() => row().onPress())
+    done()
+    expect(second.onSave).toHaveBeenCalledWith('a', { name: 'Alice', color: '#111111', tag: '', favorite: false, owner: false })
+    second.unmount()
+
+    const third = renderScreen({ profileId: 'a', profiles: [owned], ownerCaption: CAPTION })
+    act(() => row().onPress())
+    act(() => row().onPress())
+    done()
+    expect(third.onSave).not.toHaveBeenCalled()
+  })
+
+  it('makes a new profile the owner', () => {
+    const { onCreate } = renderScreen({ ownerCaption: CAPTION })
+    act(() => lastTextInputProps('Name').onChangeText('Kid'))
+    act(() => row().onPress())
+    done()
+    expect(onCreate).toHaveBeenCalledWith({ name: 'Kid', color: DEFAULT_COLOR, tag: 'K', favorite: false, owner: true })
+  })
+
+  // Another game can move the mark while this screen is open; saving a new name must not take it back.
+  it('is left out of a save that changed something else', () => {
+    const { onSave, props, rerender } = renderScreen({ profileId: 'a', profiles: [{ ...ALICE, owner: true }, BOB], ownerCaption: CAPTION })
+    act(() => lastTextInputProps('Name').onChangeText('Alicia'))
+    rerender(<EditProfileScreen {...props} profiles={[ALICE, { ...BOB, owner: true }]} />)
+    expect(row().accessibilityState.checked).toBe(false)
+    done()
+    expect(onSave.mock.calls[0][1]).not.toHaveProperty('owner')
   })
 })
 

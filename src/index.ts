@@ -2,6 +2,7 @@ export { EditProfileScreen, type EditProfileScreenHandle, type EditProfileScreen
 export { type EditProfileColors, EditProfileRow, type EditProfileRowProps, EditProfileSection, useEditProfileColors } from './EditProfileSection'
 export { groupProfiles, type ProfileGroups } from './favorites'
 export { getOptionPickerContentSize, OptionPicker, type OptionPickerOption } from './OptionPicker'
+export { getOwner } from './owner'
 export { PICKER_MENU_MIN_WIDTH, type PickerTriggerText } from './PickerMenu'
 export { ProfileChip } from './ProfileChip'
 export { ProfileColorProvider, type ProfileSwatchPlace, type ProfileSwatchRenderer, useProfileColorPreview, useProfileDisplayColor, useProfileSwatchRenderer } from './ProfileColorContext'

@@ -1,5 +1,6 @@
 import { Platform } from 'react-native'
 
+import { withOneOwner } from './owner'
 import { isValidProfile } from './profilesValidation'
 import { Profile } from './types'
 
@@ -189,13 +190,14 @@ export async function recordDeletedProfile(groupId: string, id: string): Promise
 // than thrown: the caller's own local state is already the source of truth for what just changed,
 // and this is a best-effort mirror of it, not the other way around. A failed read before it writes
 // `profiles` alone, as every save did before entries were kept. A deleted profile (readDeletedProfiles)
-// is never written: an app that hasn't caught up with the deletion yet would bring it back.
+// is never written: an app that hasn't caught up with the deletion yet would bring it back. Nor is a
+// second owner (withOneOwner).
 export async function saveSharedProfiles(groupId: string, profiles: Profile[]): Promise<void> {
   if (!native) return
   try {
     const kept = await unreadableEntries(groupId, profiles)
     const deleted = new Set(await readDeletedProfiles(groupId))
-    await native.setSharedJSON(groupId, PROFILES_KEY, JSON.stringify([...profiles, ...kept].filter((entry) => !(hasId(entry) && deleted.has(entry.id)))))
+    await native.setSharedJSON(groupId, PROFILES_KEY, JSON.stringify([...withOneOwner(profiles), ...kept].filter((entry) => !(hasId(entry) && deleted.has(entry.id)))))
   } catch {
     // Best-effort - see doc comment above.
   }

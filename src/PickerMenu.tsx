@@ -1,5 +1,6 @@
-import { defaultColors, FadingScrollView, getContrastColor, type SeedColor } from '@rific/auto-paper'
+import { defaultColors, getContrastColor, type SeedColor } from '@rific/auto-paper'
 import { TouchableRipple } from '@rific/feedback-press'
+import { FadingScrollView } from '@rific/scroll-view/fading'
 import type { PopoverHost, ViewInstance } from '@tastic/hud/chrome'
 import { MenuSurfaceFrame, MONO_FONT, PopoverBody, useAutoAlign, useLettering, useMenuLook } from '@tastic/hud/chrome'
 import { ReactNode, RefObject, useEffect, useState } from 'react'

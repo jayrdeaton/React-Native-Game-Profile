@@ -1,5 +1,6 @@
-import { FadingScrollView, useAutoPaperTheme } from '@rific/auto-paper'
+import { useAutoPaperTheme } from '@rific/auto-paper'
 import { TouchableRipple } from '@rific/feedback-press'
+import { FadingScrollView } from '@rific/scroll-view/fading'
 import { useLettering } from '@tastic/hud/chrome'
 import { act, render } from '@testing-library/react'
 import { useWindowDimensions, View } from 'react-native'
@@ -32,10 +33,12 @@ jest.mock('@rific/toaster', () => ({
 
 jest.mock('@rific/auto-paper', () => ({
   useAutoPaperTheme: jest.fn(),
-  // A pass-through, like the react-native mock's ScrollView.
-  FadingScrollView: jest.fn(({ children }: any) => children ?? null),
   getContrastColor: jest.fn(() => '#FFFFFF'),
   defaultColors: []
+}))
+// A pass-through, like the react-native mock's ScrollView.
+jest.mock('@rific/scroll-view/fading', () => ({
+  FadingScrollView: jest.fn(({ children }: any) => children ?? null)
 }))
 
 jest.mock('@rific/feedback-press', () => {
@@ -166,6 +169,15 @@ describe('ProfilesManager', () => {
       act(() => findTouchableRippleByText('Jay').onPress())
       expect(onEdit).toHaveBeenLastCalledWith('j')
     })
+  })
+
+  it("marks the device's owner with a crown, before a favorite's star, and nobody else", () => {
+    const icons = () => (Icon as unknown as jest.Mock).mock.calls.map(([props]) => props.source).filter((source) => source !== 'plus')
+    renderManager({ profiles: [createProfile({ id: 'j', name: 'Jay', favorite: true, owner: true }), createProfile({ id: 'k', name: 'Kid', owner: true }), createProfile({ id: 'a', name: 'Amy' })] })
+
+    expect(icons()).toEqual(['crown', 'star'])
+    expect(findTouchableRippleByText('Jay').accessibilityLabel).toBe('Jay, owner, favorite')
+    expect(findTouchableRippleByText('Kid').accessibilityLabel).toBe('Kid')
   })
 
   // The Settings sheet's and the Achievements screen's edge fade, so every scrolling screen in the fleet reads the same.
