@@ -1,8 +1,8 @@
 import { defaultColors, getContrastColor, useAutoPaperTheme } from '@rific/auto-paper'
+import { useLettering } from '@rific/dialogs'
 import { Button, IconButton, TouchableRipple } from '@rific/feedback-press'
 import { useFocusChain } from '@rific/focus-chain'
 import { FadingScrollView } from '@rific/scroll-view/fading'
-import { useLettering } from '@tastic/hud/chrome'
 import { type ReactNode, useMemo, useState } from 'react'
 import { KeyboardAvoidingView, type LayoutChangeEvent, Platform, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { Icon, Text, TextInput } from 'react-native-paper'
@@ -132,7 +132,7 @@ interface EditProfileProps {
 // Return goes Name to Tag, and Tag's Return finishes. Presentational: EditProfileScreen holds the
 // drafts and the saving. Not exported from index.ts.
 //
-// In a landscape window there is no header band, as on the roster and hud's BaseStatsScreen (see
+// In a landscape window there is no header band, as on the roster and @rific/dialogs' Page (see
 // landscapePage.ts): the back arrow and Done stand in the window's corners and the form between them
 // runs the window's whole height. Its title shares the chip's row, at the chip's left, where a line
 // of its own would leave the fields lower than the band did. One element tree either way, so turning

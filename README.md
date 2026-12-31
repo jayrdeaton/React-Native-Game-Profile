@@ -1,6 +1,6 @@
 # @tastic/profile
 
-Player profile identity for local-multiplayer React Native games - a saved name/color/tag a player
+Player profile identity for React Native games - a saved name/color/tag a player
 selects per seat, with a selection popover, a roster screen and an edit screen for each profile, and a
 reusable identity badge. Deliberately blind to anything app-specific: a control scheme, a stats bucket, or anything
 else keyed by profile id lives entirely on the host app's own side.
@@ -180,8 +180,8 @@ see its own doc comment for why that component is generic over your own `Profile
   button), `fg` (the text color, black/white by appearance when omitted), `titleVariant` (a Paper
   text variant, default `'headlineSmall'`, with a game's title lettering laid over it: see "A game's
   own lettering") and `maxContentWidth` (a cap on the roster's width in a landscape window only,
-  centered). In a window wider than tall there is no header band, as on `@tastic/hud`'s
-  `BaseStatsScreen` (0.41): `headerLeft` stands in the window's corner and the roster runs the window's
+  centered). In a window wider than tall there is no header band, as on `@rific/dialogs`'
+  `Page`: `headerLeft` stands in the window's corner and the roster runs the window's
   whole height beside it, the title its first line. Cap it with `maxContentWidth`, not a column of your
   own, which would bring `headerLeft` in from the corner.
 - **`EditProfileScreen`**: one profile's own screen, for your edit route to render with the route's
@@ -192,7 +192,7 @@ see its own doc comment for why that component is generic over your own `Profile
   you, instead of the name) with a **Favorite** switch in its row ("Keep at top"), an **Owner** switch under them
   where you pass `ownerCaption`, and **Color** (the
   swatch grid on the screen, drawn through `ProfileColorProvider`'s `preview` and `renderSwatch`), and
-  Delete Profile at the bottom of a saved profile, behind `@tastic/hud`'s destructive `ConfirmDialog`. The tag follows the name's first letter
+  Delete Profile at the bottom of a saved profile, behind `@rific/dialogs`' destructive `ConfirmDialog`. The tag follows the name's first letter
   until it's typed into. Return goes from Name to Tag, and Tag's Return finishes. The back arrow,
   Done and Tag's Return save and call `onBack`; a swipe back, Android's back button or the browser's
   back leave through your router, and the screen saves as it unmounts. It saves only when something
@@ -330,7 +330,7 @@ favorites and 9 for the one between Manage and Remove (not counted from a bare `
 object the picker gets) the taller of its two pages: that list plus the Color row (48 with a
 caption, 36 without; 64 with a caption in a menu narrower than 220, where it may wrap) and its 9pt
 divider, or the color page (a 36pt back row and the swatches, 187 for 20 colors at 220, 220 for them
-at 180, in four columns), plus the padding. hud 0.45.0's `PlayerSetupPanel` sizes its seat menu at
+at 180, in four columns), plus the padding. `@tastic/shell`'s seat panel sizes its seat menu at
 the width its placement narrowed it to, through `heightAt`.
 
 
@@ -457,11 +457,11 @@ so a host app plugs the reducer(s) into whatever store it already has:
 
 ## A game's own lettering
 
-An app sets its own lettering once, at its root, with `@tastic/hud`'s `LetteringProvider` (`@tastic/shell`
+An app sets its own lettering once, at its root, with `@rific/dialogs`' `LetteringProvider` (`@tastic/shell`
 does it from the pack's `titleStyle` and `labelStyle`), and this package lays it over its own type:
 
 - **`title`** on the screens' titles: "Profiles" (`ProfilesManager`, and so `ProfilesScreen`) and "Edit
-  Profile" or "New Profile" (`EditProfileScreen`), over their `titleVariant`, as hud's `BaseStatsScreen`
+  Profile" or "New Profile" (`EditProfileScreen`), over their `titleVariant`, as `@rific/dialogs`' `Page`
   and the shell's loadout header letter theirs (DuelTastic's Orbitron, AlphaTastic's sketch font).
 - **`label`** on `ProfilePicker`'s and `OptionPicker`'s pill label, and on Edit Profile's small capital
   headings: its own Name, Tag and Color, and a game's own sections' (`EditProfileSection`), as hud's
@@ -470,7 +470,7 @@ does it from the pack's `titleStyle` and `labelStyle`), and this package lays it
 
 Without the provider, or without that style, nothing changes: the titles keep their bold `titleVariant`,
 the pills their bold capitals and the headings their small bold capitals. The rows, fields and hints keep
-their own type. Needs `@tastic/hud` with `LetteringProvider` (0.35.0).
+their own type.
 
 ## Muted profile colors and drawn swatches (`ProfileColorProvider`)
 
@@ -487,7 +487,7 @@ const preview = useCallback((hex: string) => blendTowardCardBack(hex, dark), [da
 Every `ProfileChip` then draws `preview(profile.color)` (contrast computed against that),
 `ProfilePicker`'s selected row fills with it, and `EditProfileScreen` uses it for its chip and
 swatches unless an explicit `colorPreview` prop is passed. Components from other
-packages that render a `ProfileChip` (e.g. `@tastic/hud`'s `AchievementUnlockList`) pick it up
+packages that render a `ProfileChip` (e.g. `@tastic/shell`'s `AchievementUnlockList`) pick it up
 for free. Only what's drawn changes: saved colors, `onCreate`/`onSave` values and selection are
 untouched. `useProfileColorPreview()` returns the provider's function (or `undefined`), and
 `useProfileDisplayColor(hex)` resolves one color. Without a provider nothing changes.
@@ -660,7 +660,7 @@ const matches = await online.call(profile.id, 'GET', '/matches')
 - **`ProfileOnlineSection`** is a profile's ONLINE section on its Edit Profile screen
   (`EditProfileScreen`'s `sections`), shown once that profile has played online: a game's own rows
   (`children`, `EditProfileRow`s: CardTastic's Show on Public Boards), then Delete Online Data, which
-  deletes that profile's player from the server, behind hud's destructive `ConfirmDialog`, and keeps
+  deletes that profile's player from the server, behind `@rific/dialogs`' destructive `ConfirmDialog`, and keeps
   the profile. Props: `online`, `profile`, `confirmMessage` (what deleting does in this game; a plain
   default names the profile and says it stays), `onDeleted`, `onError(message)` and `children`.
   Deleting the profile deletes its player too (`sync`). Apple requires an account made in an app to
@@ -692,8 +692,8 @@ None of these are bundled:
 - `@rific/feedback-press` >=0.10.0 (`Button`, `IconButton`, `TouchableRipple`)
 - `@rific/focus-chain` >=0.4.0 (`useFocusChain`)
 - `@rific/toaster` >=0.4.0 (`useToast`)
-- `@tastic/hud` >=0.52.0 (`ConfirmDialog`, `PopoverBody`, `useAutoAlign`, `useLettering`, and since 0.36.0 `useMenuLook` and `MenuSurfaceFrame`, new in 0.52.0)
-- `@tastic/core` >=0.1.0 (a peer of `@tastic/hud` itself; never imported here)
+- `@rific/dialogs` >=0.1.0 (`ConfirmDialog`, `useLettering`), and with it `@rific/core`
+- `@tastic/hud` >=0.57.0 (`PopoverBody`, `useAutoAlign`, `useMenuLook`, `MenuSurfaceFrame`, `MONO_FONT`)
 - `expo-modules-core` >=1.0.0, *optional*
 
 `@tastic/profile/online` takes `expo-secure-store` and `expo-notifications` as arguments rather than
@@ -701,8 +701,7 @@ importing them, so neither is a peer dependency: a game installs the ones it han
 
 This package imports `@tastic/hud` only through its light `@tastic/hud/chrome` entry, never the main
 one (which also loads Skia and `@tastic/split-screen`), so an app with neither, like Hangman, can use
-every component here. The floor is 0.35.0 for `useLettering` (a game's own lettering on the
-pickers' pills, the screens' titles and Edit Profile's headings, see "A game's own lettering" above).
+every component here.
 
 `expo-modules-core` is only for the native App Group bridge described above, which the shared
 roster functions use on iOS. It's loaded inside a `try`, so it's safe to omit entirely on an

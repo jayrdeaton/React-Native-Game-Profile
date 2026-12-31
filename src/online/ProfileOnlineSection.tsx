@@ -1,4 +1,4 @@
-import { ConfirmDialog } from '@tastic/hud/chrome'
+import { ConfirmDialog } from '@rific/dialogs'
 import { type ReactNode, useState } from 'react'
 
 import { EditProfileRow, EditProfileSection } from '../EditProfileSection'

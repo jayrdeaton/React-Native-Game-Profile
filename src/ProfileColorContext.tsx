@@ -37,7 +37,7 @@ interface ProfileColorProviderProps {
 
 // App-wide display transform for profile colors. Every ProfileChip, ProfilePicker's selected-row
 // fill and ProfilesManager's Edit Profile screen (its chip and color grid) read it, and so does anything outside this
-// package that draws a ProfileChip (@tastic/hud's AchievementUnlockList). Without a provider (or
+// package that draws a ProfileChip (@tastic/shell's AchievementUnlockList). Without a provider (or
 // with neither prop), profile colors draw as saved, in flat swatches.
 export function ProfileColorProvider({ preview, renderSwatch, children }: ProfileColorProviderProps) {
   const value = useMemo(() => ({ preview, renderSwatch }), [preview, renderSwatch])

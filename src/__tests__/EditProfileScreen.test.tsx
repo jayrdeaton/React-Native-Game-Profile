@@ -1,8 +1,8 @@
 import { useAutoPaperTheme } from '@rific/auto-paper'
+import { ConfirmDialog, useLettering } from '@rific/dialogs'
 import { Button, IconButton, TouchableRipple } from '@rific/feedback-press'
 import { FadingScrollView } from '@rific/scroll-view/fading'
 import { useToast } from '@rific/toaster'
-import { ConfirmDialog, useLettering } from '@tastic/hud/chrome'
 import { act, render } from '@testing-library/react'
 import { createRef } from 'react'
 import { useWindowDimensions, View } from 'react-native'
@@ -50,8 +50,8 @@ jest.mock('@rific/toaster', () => ({
   useToast: jest.fn()
 }))
 
-jest.mock('@tastic/hud/chrome', () => ({
-  // hud's real confirm card (its own tests cover it); here only the props it was handed matter.
+jest.mock('@rific/dialogs', () => ({
+  // The real confirm card (its own tests cover it); here only the props it was handed matter.
   ConfirmDialog: jest.fn(() => null),
   // What a game's LetteringProvider holds: nothing, unless a test hands it a title or a label.
   useLettering: jest.fn(() => ({}))
@@ -458,7 +458,7 @@ describe("EditProfileScreen: on a host's own text color", () => {
   })
 })
 
-// hud's BaseStatsScreen's page in a window wider than tall (landscapePage.ts): no header band.
+// @rific/dialogs' Page in a window wider than tall (landscapePage.ts): no header band.
 describe('EditProfileScreen: in a landscape window', () => {
   const turn = (width: number, height: number, insets = { top: 0, bottom: 0, left: 0, right: 0 }) => {
     jest.mocked(useWindowDimensions).mockReturnValue({ width, height, scale: 3, fontScale: 1 })
@@ -537,7 +537,7 @@ describe('EditProfileScreen: in a landscape window', () => {
 })
 
 // A game's own title lettering (hud's LetteringProvider: DuelTastic's Orbitron, AlphaTastic's sketch
-// font), laid over the title's own type, as the roster's title (ProfilesManager) and hud's BaseStatsScreen.
+// font), laid over the title's own type, as the roster's title (ProfilesManager) and @rific/dialogs' Page.
 describe("EditProfileScreen: the title's lettering", () => {
   const titleProps = (title: string) => findLastProps(mockText, (props) => flattenText(props.children) === title)
   const LETTERING = { fontFamily: 'Orbitron_700Bold', fontWeight: 'normal' as const }
@@ -995,7 +995,7 @@ describe('EditProfileScreen: the color grid', () => {
 })
 
 describe('EditProfileScreen: Delete Profile', () => {
-  // hud's ConfirmDialog (Jay, 2026-10-15: one confirm card for the whole fleet), destructive, so its
+  // @rific/dialogs' ConfirmDialog (Jay, 2026-10-15: one confirm card for the whole fleet), destructive, so its
   // header and Delete button take the danger role.
   it("opens hud's destructive confirmation naming the profile", () => {
     renderScreen({ profileId: 'a' })

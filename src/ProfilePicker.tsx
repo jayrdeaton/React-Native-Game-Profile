@@ -48,7 +48,7 @@ interface ProfilePickerProps<P extends Profile> {
   profiles: P[]
   selectedId: string | null
   // Another picker's currently-selected profile id, if any - disabled in this list. Useful when a
-  // profile shouldn't be selectable in two places at once (e.g. two seats in a local-multiplayer
+  // profile shouldn't be selectable in two places at once (e.g. two seats in a shared
   // game, where double-selecting one profile would double-count its stats as both winner and
   // loser) - omit if that doesn't apply.
   takenId?: string | null
@@ -144,7 +144,7 @@ export function ProfilePicker<P extends Profile>({ idPrefix, host, profiles, sel
   // A selected row fills with the profile's drawn color, the same one its ProfileChip would show.
   const colorPreview = useProfileColorPreview()
   const { background, fontFamily, text: fg } = useMenuLook({ color, dark, borderWidth: MENU_BORDER_WIDTH })
-  // The remove confirm's color (hud's ConfirmDialog `destructive`, auto-paper's danger), as a label on the menu's own
+  // The remove confirm's color (@rific/dialogs' ConfirmDialog `destructive`, auto-paper's danger), as a label on the menu's own
   // background (hud's useMenuLook): as it is on white, a brighter red on black, where #B00020 reads at only 2.9:1.
   const { colors } = useAutoPaperTheme()
   const removeColor = readableOn(colors.danger, background)

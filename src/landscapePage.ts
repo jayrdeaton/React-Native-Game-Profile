@@ -1,6 +1,6 @@
 import { type EdgeInsets } from 'react-native-safe-area-context'
 
-// The page a screen is in a window wider than tall, as @tastic/hud's BaseStatsScreen draws it (0.41.0): no header band (on a phone
+// The page a screen is in a window wider than tall, as @rific/dialogs' Page draws it (0.41.0): no header band (on a phone
 // held sideways it kept a sixth of the height whatever was scrolled to), the back arrow in the window's corner where every screen's
 // own is, and the page beside it running the window's whole height, the title its first line. The numbers are hud's, so the arrow
 // and the title hold still between the Stats, Profiles and Edit Profile screens.

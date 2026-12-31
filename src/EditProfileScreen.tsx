@@ -1,6 +1,6 @@
 import { useAutoPaperTheme } from '@rific/auto-paper'
+import { ConfirmDialog } from '@rific/dialogs'
 import { useToast } from '@rific/toaster'
-import { ConfirmDialog } from '@tastic/hud/chrome'
 import { type ReactNode, Ref, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 
@@ -91,7 +91,7 @@ function deriveTag(name: string): string {
 // route renders this with the id. Router-agnostic like ProfilesManager: data in, callbacks out.
 // The back arrow, Done and the tag field's Return save and leave (onBack); a swipe back, Android's
 // back button or the browser's back leave through the router and save as the screen goes (Jay: they
-// all save). An empty name saves nothing. Deleting goes through hud's destructive ConfirmDialog.
+// all save). An empty name saves nothing. Deleting goes through @rific/dialogs' destructive ConfirmDialog.
 export function EditProfileScreen({ profileId, profiles, defaultColor, onCreate, onSave, onDelete, onBack, fg: fgOverride, fgMuted: fgMutedOverride, bg: bgOverride, titleVariant = 'headlineSmall', colorPreview: colorPreviewProp, ownerCaption, sections, ref }: EditProfileScreenProps) {
   const { dark } = useAutoPaperTheme()
   const { error: showErrorToast } = useToast()
@@ -199,7 +199,7 @@ export function EditProfileScreen({ profileId, profiles, defaultColor, onCreate,
     <View style={[styles.container, { backgroundColor: bg }]}>
       {!missing && <EditProfile isNew={isNew} draftName={draftName} onNameChange={handleNameChange} draftTag={draftTag} onTagChange={handleTagChange} draftColor={draftColor} onColorChange={setDraftColor} startColor={startColor} draftFavorite={draftFavorite} onFavoriteChange={setDraftFavorite} draftOwner={owner} onOwnerChange={setDraftOwner} ownerCaption={ownerCaption} onDone={handleDone} onDelete={profile ? () => setConfirmingDelete(true) : undefined} extra={profile && sections ? sections(profile) : undefined} fg={fg} fgMuted={fgMuted} hostFg={fgOverride} titleVariant={titleVariant} colorPreview={colorPreview} />}
 
-      {/* hud's ConfirmDialog, the one confirm card every app in the fleet uses (Jay, 2026-10-15: one
+      {/* @rific/dialogs' ConfirmDialog, the one confirm card every app in the fleet uses (Jay, 2026-10-15: one
         look for every dialog), destructive. */}
       <ConfirmDialog visible={confirmingDelete && profile !== null} title='Delete Profile?' message={profile ? `This permanently deletes ${profile.name}’s profile. This cannot be undone.` : ''} confirmLabel='Delete' cancelLabel='Cancel' icon='alert-outline' destructive onConfirm={handleConfirmDelete} onCancel={() => setConfirmingDelete(false)} />
     </View>

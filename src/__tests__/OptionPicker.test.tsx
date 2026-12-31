@@ -1,6 +1,7 @@
+import { useLettering } from '@rific/dialogs'
 import { TouchableRipple } from '@rific/feedback-press'
 import type { PopoverHost } from '@tastic/hud/chrome'
-import { useAutoAlign, useLettering } from '@tastic/hud/chrome'
+import { useAutoAlign } from '@tastic/hud/chrome'
 import { act, render } from '@testing-library/react'
 import { View } from 'react-native'
 import { Icon, Text } from 'react-native-paper'
@@ -25,10 +26,10 @@ jest.mock('@rific/feedback-press', () => ({
   TouchableRipple: jest.fn((props: { children?: unknown }) => props.children ?? null)
 }))
 
+jest.mock('@rific/dialogs', () => ({ useLettering: jest.fn(() => ({})) }))
 jest.mock('@tastic/hud/chrome', () => ({
   ...jest.requireActual('../__mocks__/hudMenu'),
   MONO_FONT: 'monospace',
-  useLettering: jest.fn(() => ({})),
   PopoverBody: jest.fn((props: { visible?: boolean; children?: unknown }) => (props.visible ? (props.children ?? null) : null)),
   useAutoAlign: jest.fn(() => ({
     align: 'center',

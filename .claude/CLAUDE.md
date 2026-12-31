@@ -4,7 +4,7 @@ This file provides guidance to Claude Code when working in this repository.
 
 # @tastic/profile
 
-Player profile identity for local-multiplayer React Native games - a saved name/color/tag a player selects per seat, with a selection popover, a roster screen with an edit screen for each profile, and a reusable identity badge. Deliberately blind to any app-specific fields (control scheme, stats, anything else keyed by profile id) - a host app extends the base `Profile` type and layers those on its own side.
+Player profile identity for React Native games - a saved name/color/tag a player selects per seat, with a selection popover, a roster screen with an edit screen for each profile, and a reusable identity badge. Deliberately blind to any app-specific fields (control scheme, stats, anything else keyed by profile id) - a host app extends the base `Profile` type and layers those on its own side.
 
 Part of the `@tastic`/`@rific` package ecosystem. Published at https://www.npmjs.com/package/@tastic/profile.
 
@@ -59,7 +59,7 @@ src/
   ProfilePicker.tsx         - name trigger + selection popover; generic over an app's own richer Profile type; selection-only (no create/rename/delete)
   OptionPicker.tsx          - the chip button and dropdown for a seat with no profile (a CPU seat's difficulty levels), under the same Color row
   ProfilesManager.tsx       - the roster: a chip and name per profile, favorites first (each with a star), New Profile last; a row calls `onEdit(id)` (NEW_PROFILE_ID for New Profile), which the game wires to a push of its edit route; no navigation of its own
-  EditProfileScreen.tsx     - one profile's Edit Profile screen, for a game's route: the drafts, saving (back arrow, Done, the tag's Return, and on unmount for a swipe or back button), the delete confirm (@tastic/hud's ConfirmDialog), NEW_PROFILE_ID and ProfileEditPatch; see "The Edit Profile screen" below
+  EditProfileScreen.tsx     - one profile's Edit Profile screen, for a game's route: the drafts, saving (back arrow, Done, the tag's Return, and on unmount for a swipe or back button), the delete confirm (@rific/dialogs' ConfirmDialog), NEW_PROFILE_ID and ProfileEditPatch; see "The Edit Profile screen" below
   EditProfile.tsx           - internal (not exported from index.ts): what EditProfileScreen draws (back arrow, title, Done, the big chip, Name, Tag with its hint, the Color grid, Delete Profile) and the grid's pure layout helpers (editSwatches, gridColumns, gridLayout)
   EditProfileSection.tsx    - EditProfileSection/EditProfileRow/useEditProfileColors for a game's own sections on Edit Profile (exported), and the internal SectionLabel every heading on the screen draws with (Name, Tag, Color and a game's), in the label lettering
   landscapePage.ts          - internal: the page both screens are in a landscape window (hud's BaseStatsScreen's numbers, landscapeSide); see "Profiles and Edit Profile sideways have no header band" below
@@ -123,14 +123,14 @@ The ranges are `package.json`'s `peerDependencies`; keep this list in step with 
 - `@rific/feedback-press` >=0.10.0 (`Button`, `IconButton`, `TouchableRipple`) - required
 - `@rific/focus-chain` >=0.4.0 (`useFocusChain`) - required
 - `@rific/toaster` >=0.4.0 (`useToast`) - required
-- `@tastic/core` >=0.1.0 - required (a peer of `@tastic/hud`; this package never imports it at runtime)
-- `@tastic/hud` >=0.35.0, through its `./chrome` entry only (`ConfirmDialog`, `PopoverBody`, `useAutoAlign`, `useLettering`, and the types `PopoverHost`, `ViewInstance`) - required. 0.35.0 for `useLettering` (the pickers' pills, and since 2026-11-25 the screens' titles and Edit Profile's headings). `InlineColorPicker`, `getInlineColorPickerContentSize` and `usePopoverHost` stopped being imported here on 2026-11-20, when the Profiles screen's inline edit row (and its color popover) became the Edit Profile screen
+- `@rific/dialogs` >=0.1.0 (`ConfirmDialog`, `useLettering`; both were hud's until 2026-12-30) - required, and `@rific/core`, which it needs
+- `@tastic/hud` >=0.57.0, through its `./chrome` entry only (`PopoverBody`, `useAutoAlign`, `useMenuLook`, `MenuSurfaceFrame`, `MONO_FONT`, and the types `PopoverHost`, `ViewInstance`) - required. 0.57.0 since that's the first on `@rific/dialogs`, whose `LetteringProvider` and `ConfirmDialog` this package shares with it
 - `expo-modules-core` >=1.0.0 - optional (`peerDependenciesMeta`); only used by `sharedProfileStore.ts`'s App Group bridge, guarded by `try { require(...) }`, so it's safe to omit entirely on Android/web-only consumers (the web store needs nothing from it)
 
 ## Testing
 
 - Framework: Jest (`@infinitetoken/jest-config/react-native`), jsdom environment
-- Mocks in `src/__mocks__/` for `react-native`, `react-native-paper`; the suites that need hud mock `@tastic/hud/chrome` (the specifier the source imports)
+- Mocks in `src/__mocks__/` for `react-native`, `react-native-paper`; the suites that need hud or the dialogs mock `@tastic/hud/chrome` and `@rific/dialogs` (the specifiers the source imports)
 - 488 tests across 22 suites (2026-12-30)
 - Coverage (measured 2026-09-15): **100 / 94.44 / 98.41 / 100** (statements/branches/functions/lines),
   against the shared preset's 70% floor on all four metrics - no local `coverageThreshold` override.
@@ -238,7 +238,10 @@ For Hangman, which wants `ProfilePicker`/`ProfilesScreen` and has no Skia, `@tas
 - `src/__tests__/ProfilesScreen.test.tsx` mirrors `ProfilesManager.test.tsx`'s own structure but mocks `ProfilesManager` down to `jest.fn(() => null)` (same convention `ProfilePicker.test.tsx` uses for its sibling `ProfileChip`) - it only asserts `ProfilesScreen`'s own wiring (props/callbacks pass through unchanged, `headerLeft` is a labeled back-arrow `IconButton`, and the back button calls `commitPendingEdit` before `onBack` via `invocationCallOrder`, with a no-handle-attached-yet case covered too), not `ProfilesManager`'s own rendering.
 - Now `0.6.0` (minor - `ProfilesScreen`/`ProfilesScreenProps` and the newly-exported `ProfileEditPatch` are new/newly-public surface, no breaking change to anything existing).
 
-## The delete confirmation is hud's ConfirmDialog (2026-10-15)
+## The delete confirmation is the fleet's ConfirmDialog (2026-10-15)
+
+It was hud's until 2026-12-30, when hud's dialogs became `@rific/dialogs`. Older sections here still say hud for it, for `useLettering`
+and `LetteringProvider`, and for `BaseStatsScreen`, which is `Page` there. `PlayerSetupPanel` and `AchievementUnlockList` went to `@tastic/shell`.
 
 `ProfilesManager`'s "Delete Profile?" used to be its own card: literal black/white (or the host's
 `cardBg`), a 1pt border, and Cancel and Delete as two stacked contained 160pt buttons. Jay wants one look

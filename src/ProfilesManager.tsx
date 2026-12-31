@@ -1,7 +1,7 @@
 import { useAutoPaperTheme } from '@rific/auto-paper'
+import { useLettering } from '@rific/dialogs'
 import { TouchableRipple } from '@rific/feedback-press'
 import { FadingScrollView } from '@rific/scroll-view/fading'
-import { useLettering } from '@tastic/hud/chrome'
 import { ReactNode, useMemo } from 'react'
 import { StyleSheet, useWindowDimensions, View } from 'react-native'
 import { Icon, Text } from 'react-native-paper'
@@ -20,7 +20,7 @@ const CHIP_SIZE = 40
 
 // react-native-paper's own MD3 Text variant names - mirrored locally rather than importing its
 // internal VariantProp/MD3TypescaleKey (not exported from the package's public entry point), same
-// as @tastic/hud's BaseStatsScreen does for its own identical titleVariant prop.
+// as @rific/dialogs' Page does for its own identical titleVariant prop.
 type MD3TextVariant = 'displayLarge' | 'displayMedium' | 'displaySmall' | 'headlineLarge' | 'headlineMedium' | 'headlineSmall' | 'titleLarge' | 'titleMedium' | 'titleSmall' | 'labelLarge' | 'labelMedium' | 'labelSmall' | 'bodyLarge' | 'bodyMedium' | 'bodySmall'
 
 export interface ProfilesManagerProps {
@@ -35,12 +35,12 @@ export interface ProfilesManagerProps {
   // Omit to hide the slot.
   headerLeft?: ReactNode
   // The text color, black/white by appearance when omitted. Same convention as @tastic/hud's
-  // BaseStatsScreen fg override, for a caller with its own chrome palette.
+  // Page fg override, for a caller with its own chrome palette.
   fg?: string
-  // 'headlineSmall' (this screen's own default, below), matching BaseStatsScreen's own settled
+  // 'headlineSmall' (this screen's own default, below), matching @rific/dialogs' Page's own settled
   // default - this title sits next to a small headerLeft back-button glyph the same way.
   titleVariant?: MD3TextVariant
-  // Cap on the roster's width in a landscape window only, centered (the same as BaseStatsScreen's: a
+  // Cap on the roster's width in a landscape window only, centered (the same as @rific/dialogs' Page: a
   // host's own capped column would move headerLeft in from the window's corner with the roster).
   // Omit for no cap.
   maxContentWidth?: number
@@ -60,14 +60,14 @@ const profileRow = (profile: Profile): Row => ({ kind: 'profile', profile })
 // (`profiles`), callbacks out, so a host renders it as a routed screen's body inside its own wrapper
 // (back button, persistence) - or uses ProfilesScreen, which is that wrapper.
 //
-// In a landscape window there is no header band, as on hud's BaseStatsScreen (see landscapePage.ts):
+// In a landscape window there is no header band, as on @rific/dialogs' Page (see landscapePage.ts):
 // headerLeft stands in the window's corner and the roster beside it runs the window's whole height,
 // the title its first line. One element tree either way, so turning the phone remounts no row.
 export function ProfilesManager({ profiles, onEdit, headerLeft, fg: fgOverride, titleVariant = 'headlineSmall', maxContentWidth }: ProfilesManagerProps) {
   const { dark } = useAutoPaperTheme()
   const insets = useSafeAreaInsets()
   // The title in the game's own lettering (hud's LetteringProvider: a pack's titleStyle), laid over
-  // titleVariant's type, as hud's BaseStatsScreen and the shell's loadout header letter theirs.
+  // titleVariant's type, as @rific/dialogs' Page and the shell's loadout header letter theirs.
   const { title: lettering } = useLettering()
   const fg = fgOverride ?? (dark ? '#FFFFFF' : '#000000')
   const { width, height } = useWindowDimensions()

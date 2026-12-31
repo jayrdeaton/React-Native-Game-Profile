@@ -43,10 +43,10 @@ jest.mock('@rific/feedback-press', () => ({
   TouchableRipple: jest.fn((props: { children?: unknown }) => props.children ?? null)
 }))
 
+jest.mock('@rific/dialogs', () => ({ useLettering: jest.fn(() => ({})) }))
 jest.mock('@tastic/hud/chrome', () => ({
   ...jest.requireActual('../__mocks__/hudMenu'),
   MONO_FONT: 'monospace',
-  useLettering: jest.fn(() => ({})),
   PopoverBody: jest.fn((props: { visible?: boolean; children?: unknown }) => (props.visible ? (props.children ?? null) : null)),
   useAutoAlign: jest.fn(() => ({
     align: 'center',

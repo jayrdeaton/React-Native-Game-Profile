@@ -1,7 +1,7 @@
 import { useAutoPaperTheme } from '@rific/auto-paper'
+import { useLettering } from '@rific/dialogs'
 import { TouchableRipple } from '@rific/feedback-press'
 import { FadingScrollView } from '@rific/scroll-view/fading'
-import { useLettering } from '@tastic/hud/chrome'
 import { act, render } from '@testing-library/react'
 import { useWindowDimensions, View } from 'react-native'
 import { Icon, Text } from 'react-native-paper'
@@ -22,7 +22,7 @@ jest.mock('../ProfileChip', () => ({
 // stubbed so loading it here doesn't need them. Its own suite is EditProfileScreen.test.tsx.
 // useLettering returns what a game's LetteringProvider holds: nothing, unless a test hands it a title
 // (as OptionPicker.test.tsx does the label).
-jest.mock('@tastic/hud/chrome', () => ({
+jest.mock('@rific/dialogs', () => ({
   ConfirmDialog: jest.fn(() => null),
   useLettering: jest.fn(() => ({}))
 }))
@@ -217,7 +217,7 @@ describe('ProfilesManager', () => {
   })
 
   // A game's own title lettering (hud's LetteringProvider: DuelTastic's Orbitron, AlphaTastic's sketch
-  // font), laid over the title's own type, as hud's BaseStatsScreen and the shell's loadout header.
+  // font), laid over the title's own type, as @rific/dialogs' Page and the shell's loadout header.
   describe("the title's lettering", () => {
     const titleProps = () =>
       mockText.mock.calls
@@ -256,7 +256,7 @@ describe('ProfilesManager', () => {
     })
   })
 
-  // hud's BaseStatsScreen's page in a window wider than tall (landscapePage.ts): no header band.
+  // @rific/dialogs' Page in a window wider than tall (landscapePage.ts): no header band.
   describe('in a landscape window', () => {
     const flat = (style: any): Record<string, any> => (Array.isArray(style) ? style.reduce((merged: Record<string, any>, part: any) => ({ ...merged, ...flat(part) }), {}) : style || {})
     const turn = (width: number, height: number, insets = { top: 0, bottom: 0, left: 0, right: 0 }) => {

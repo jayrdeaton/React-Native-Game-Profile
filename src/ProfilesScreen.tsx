@@ -17,7 +17,7 @@ export interface ProfilesScreenProps {
   onEdit: (profileId: string) => void
   onBack: () => void
   // Independently optional overrides, each defaulting to the literal-black/white-by-appearance
-  // formula - same convention as BaseStatsScreen's and ProfilesManager's own fg/bg-shaped overrides.
+  // formula - same convention as @rific/dialogs' Page and ProfilesManager's own fg/bg-shaped overrides.
   // fg/titleVariant are forwarded straight through to the internal ProfilesManager.
   fg?: string
   bg?: string

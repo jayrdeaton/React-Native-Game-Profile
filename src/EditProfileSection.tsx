@@ -1,6 +1,6 @@
 import { useAutoPaperTheme } from '@rific/auto-paper'
+import { useLettering } from '@rific/dialogs'
 import { TouchableRipple } from '@rific/feedback-press'
-import { useLettering } from '@tastic/hud/chrome'
 import { createContext, type ReactNode, useContext } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { Icon, Text } from 'react-native-paper'
