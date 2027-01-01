@@ -256,7 +256,7 @@ describe('ProfilesManager', () => {
     })
   })
 
-  // @rific/dialogs' Page in a window wider than tall (landscapePage.ts): no header band.
+  // @rific/dialogs' Page in a wide window (widePage.ts): no header band.
   describe('in a landscape window', () => {
     const flat = (style: any): Record<string, any> => (Array.isArray(style) ? style.reduce((merged: Record<string, any>, part: any) => ({ ...merged, ...flat(part) }), {}) : style || {})
     const turn = (width: number, height: number, insets = { top: 0, bottom: 0, left: 0, right: 0 }) => {
@@ -304,7 +304,7 @@ describe('ProfilesManager', () => {
       expect(scroller().content.paddingHorizontal).toBe(20 + 62)
     })
 
-    it('caps the roster at maxContentWidth, centered, in a landscape window only', () => {
+    it('caps the roster at maxContentWidth, centered, with the same page on an iPad held either way', () => {
       turn(1180, 820)
       renderManager({ headerLeft: BACK, maxContentWidth: 640 })
       expect(scroller().content.paddingHorizontal).toBe((1180 - 640) / 2 + 20)
@@ -314,8 +314,29 @@ describe('ProfilesManager', () => {
       renderManager({ headerLeft: BACK, maxContentWidth: 640 })
       expect(scroller().content.paddingHorizontal).toBe(60)
 
-      turn(820, 1180)
+      // Jay, 2027-01-01: an upright iPad's ran its full width. The 13-inch, then the mini.
+      for (const [width, height] of [
+        [1032, 1376],
+        [744, 1133]
+      ]) {
+        turn(width, height)
+        renderManager({ headerLeft: BACK, maxContentWidth: 640 })
+        expect(scroller().content).toMatchObject({ paddingHorizontal: (width - 640) / 2 + 20, paddingTop: 14 })
+        expect(flat(header().at(-1).style)).toMatchObject({ position: 'absolute', left: 0 })
+        expect(flattenText(scroller().first)).toBe('Profiles')
+      }
+    })
+
+    it('upright with no room beside the cap, keeps the header band and still caps the roster', () => {
+      turn(700, 1000)
       renderManager({ headerLeft: BACK, maxContentWidth: 640 })
+      expect(flat(header().at(-1).style).position).toBeUndefined()
+      expect(scroller().content.paddingHorizontal).toBe(50)
+
+      // And with no cap, an iPad's full width.
+      turn(1032, 1376)
+      renderManager({ headerLeft: BACK })
+      expect(flat(header().at(-1).style).position).toBeUndefined()
       expect(scroller().content.paddingHorizontal).toBe(20)
     })
 

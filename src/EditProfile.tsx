@@ -10,16 +10,18 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { EDIT_ROW_INSET, EditProfileColorsContext, EditProfileRow, SectionLabel } from './EditProfileSection'
 import { IdentityChip } from './IdentityChip'
-import { BACK_GUTTER, CONTENT_SIDE, FIRST_LINE_HEIGHT, FIRST_LINE_TOP, landscapeSide } from './landscapePage'
 import { useProfileSwatchRenderer } from './ProfileColorContext'
 import { isValidTag, MAX_PROFILE_NAME_LENGTH } from './profilesValidation'
 import { drawSwatch, SwatchLayer } from './SwatchLayer'
+import { BACK_GUTTER, CONTENT_SIDE, FIRST_LINE_HEIGHT, FIRST_LINE_TOP, pageLayout } from './widePage'
 
 // The chip at the top: the profile as it will look, big enough to read its tag at a glance.
 export const EDIT_CHIP_SIZE = 96
 // The form is held to a column this wide in a wide window (a browser), centered: name and tag fields
 // stretched across a desktop read as one long line, and the color grid as a strip.
 export const EDIT_FORM_MAX_WIDTH = 480
+// The page the form is in: the roster's width where a host caps it (@tastic/shell's 640), so both turn wide at the same window.
+const PAGE_MAX_WIDTH = 640
 // The color grid's swatches: never smaller than SWATCH_MIN (a fingertip), never bigger than
 // SWATCH_MAX (a phone's 5 across would be 59), at least SWATCH_MIN_GAP apart.
 export const SWATCH_MIN = 34
@@ -132,8 +134,8 @@ interface EditProfileProps {
 // Return goes Name to Tag, and Tag's Return finishes. Presentational: EditProfileScreen holds the
 // drafts and the saving. Not exported from index.ts.
 //
-// In a landscape window there is no header band, as on the roster and @rific/dialogs' Page (see
-// landscapePage.ts): the back arrow and Done stand in the window's corners and the form between them
+// In a wide window there is no header band, as on the roster and @rific/dialogs' Page (see
+// widePage.ts): the back arrow and Done stand in the window's corners and the form between them
 // runs the window's whole height. Its title shares the chip's row, at the chip's left, where a line
 // of its own would leave the fields lower than the band did. One element tree either way, so turning
 // the phone remounts no field.
@@ -142,9 +144,9 @@ export function EditProfile({ isNew, draftName, onNameChange, draftTag, onTagCha
   const insets = useSafeAreaInsets()
   // The title in the game's own lettering, as the roster's (ProfilesManager).
   const { title: lettering } = useLettering()
-  const { width: windowWidth, height: windowHeight } = useWindowDimensions()
-  const landscape = windowWidth > windowHeight
-  const side = landscape ? landscapeSide(windowWidth, insets, BACK_GUTTER) : null
+  const window = useWindowDimensions()
+  // Wide at the same windows as the roster, whose cap the shell gives it. The form holds itself to its own column inside that.
+  const { wide, side } = pageLayout(window, insets, BACK_GUTTER, PAGE_MAX_WIDTH)
   const textColors = useMemo(() => ({ fg, fgMuted }), [fg, fgMuted])
   const register = useFocusChain()
   const name = register()
@@ -158,24 +160,24 @@ export function EditProfile({ isNew, draftName, onNameChange, draftTag, onTagCha
   const preview = colorPreview ?? ((hex: string) => hex)
   // The grid's width before it has measured itself (the window less the padding, up to the form's
   // column), so its first frame is already laid out; onLayout corrects it inside a narrower host.
-  const sideLeft = side ?? CONTENT_SIDE + insets.left
-  const sideRight = side ?? CONTENT_SIDE + insets.right
-  const estimatedWidth = Math.min(EDIT_FORM_MAX_WIDTH, windowWidth - sideLeft - sideRight)
+  const sideLeft = wide ? side : CONTENT_SIDE + insets.left
+  const sideRight = wide ? side : CONTENT_SIDE + insets.right
+  const estimatedWidth = Math.min(EDIT_FORM_MAX_WIDTH, window.width - sideLeft - sideRight)
   // Two lines beside the chip if it needs them (a wide lettering, large text): the row is the chip's
   // height anyway.
   const title = (
-    <Text variant={titleVariant} style={[landscape ? styles.titleBeside : styles.title, { color: fg }, lettering]} numberOfLines={landscape ? 2 : 1}>
+    <Text variant={titleVariant} style={[wide ? styles.titleBeside : styles.title, { color: fg }, lettering]} numberOfLines={wide ? 2 : 1}>
       {isNew ? 'New Profile' : 'Edit Profile'}
     </Text>
   )
 
   return (
     <View style={styles.screen}>
-      <View style={[styles.header, landscape && styles.corners, { paddingTop: 8 + insets.top, paddingLeft: 8 + insets.left, paddingRight: 8 + insets.right }]} pointerEvents={landscape ? 'box-none' : undefined}>
+      <View style={[styles.header, wide && styles.corners, { paddingTop: 8 + insets.top, paddingLeft: 8 + insets.left, paddingRight: 8 + insets.right }]} pointerEvents={wide ? 'box-none' : undefined}>
         {/* The back arrow ProfilesScreen draws, in the same place as the roster's headerLeft, so the
         corner holds still as the roster gives way to this screen. */}
         <IconButton icon='arrow-left' iconColor={fg} size={24} onPress={onDone} accessibilityLabel='Back' />
-        {!landscape && title}
+        {!wide && title}
         {/* Done, as a check in the arrow's own color. The word was in the theme's primary, a player's color: yellow couldn't
         be read on white, a shade of it that could was mustard, and plain black text didn't look like a button (Jay, 2026-12-31). */}
         <IconButton icon='check' iconColor={fg} size={24} onPress={onDone} accessibilityLabel='Done' />
@@ -184,12 +186,12 @@ export function EditProfile({ isNew, draftName, onNameChange, draftTag, onTagCha
       {/* Keeps the focused field above the keyboard; a tap on a swatch while a field is focused picks
       it on the first tap (keyboardShouldPersistTaps) instead of only dropping the keyboard. */}
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.screen}>
-        <FadingScrollView style={[styles.screen, landscape && { marginTop: insets.top }]} contentContainerStyle={[styles.content, landscape && styles.contentTop, { paddingBottom: 32 + insets.bottom, paddingLeft: sideLeft, paddingRight: sideRight }]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps='handled'>
+        <FadingScrollView style={[styles.screen, wide && { marginTop: insets.top }]} contentContainerStyle={[styles.content, wide && styles.contentTop, { paddingBottom: 32 + insets.bottom, paddingLeft: sideLeft, paddingRight: sideRight }]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps='handled'>
           <View style={styles.form}>
-            <View style={[styles.chip, landscape && styles.chipRow]}>
-              {landscape && <View style={styles.chipSide}>{title}</View>}
+            <View style={[styles.chip, wide && styles.chipRow]}>
+              {wide && <View style={styles.chipSide}>{title}</View>}
               <IdentityChip color={drawn} tag={tagInvalid ? '' : draftTag} icon='account' size={EDIT_CHIP_SIZE} />
-              {landscape && <View style={styles.chipSide} />}
+              {wide && <View style={styles.chipSide} />}
             </View>
 
             <View style={styles.section}>

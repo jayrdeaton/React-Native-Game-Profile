@@ -186,8 +186,8 @@ see its own doc comment for why that component is generic over your own `Profile
   `ProfilesManagerProps`: `headerLeft` (a node rendered before the "Profiles" title, e.g. a back
   button), `fg` (the text color, black/white by appearance when omitted), `titleVariant` (a Paper
   text variant, default `'headlineSmall'`, with a game's title lettering laid over it: see "A game's
-  own lettering") and `maxContentWidth` (a cap on the roster's width in a landscape window only,
-  centered). In a window wider than tall there is no header band, as on `@rific/dialogs`'
+  own lettering") and `maxContentWidth` (a cap on the roster's width, centered). In a window wider than
+  tall, or with room for the corner beside that cap (an iPad held upright), there is no header band, as on `@rific/dialogs`'
   `Page`: `headerLeft` stands in the window's corner and the roster runs the window's
   whole height beside it, the title its first line. Cap it with `maxContentWidth`, not a column of your
   own, which would bring `headerLeft` in from the corner.
@@ -207,7 +207,7 @@ see its own doc comment for why that component is generic over your own `Profile
   profile is never made twice. A color off `@rific/auto-paper`'s palette (a new profile's
   `defaultColor`, or a profile's saved color) leads the grid, picked, so another can be tried and the
   original picked again; the form is held to a 480pt column in a wide window. In a window wider than
-  tall there is no header band: the back arrow and Done stand in the window's corners, and the form runs
+  tall, or as wide as an iPad's held upright, there is no header band: the back arrow and Done stand in the window's corners, and the form runs
   its whole height between them, the title at the chip's left (give the screen the whole window, not a
   capped column). `EditProfileScreenProps`:
   `profileId` (a profile's id, or `NEW_PROFILE_ID`; an id the roster doesn't have leaves at once

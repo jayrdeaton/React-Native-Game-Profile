@@ -9,10 +9,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { NEW_PROFILE_ID } from './EditProfileScreen'
 import { groupProfiles, hasFavoritesDivider } from './favorites'
-import { BACK_GUTTER, CONTENT_SIDE, FIRST_LINE_HEIGHT, FIRST_LINE_TOP, landscapeSide } from './landscapePage'
 import { getOwner } from './owner'
 import { ProfileChip } from './ProfileChip'
 import { Profile } from './types'
+import { BACK_GUTTER, CONTENT_SIDE, FIRST_LINE_HEIGHT, FIRST_LINE_TOP, pageLayout } from './widePage'
 
 // Shared by the New Profile row's own dashed circle and every profile row's own ProfileChip - one
 // size for every circle on this screen, rather than each picking its own.
@@ -29,7 +29,7 @@ export interface ProfilesManagerProps {
   // NEW_PROFILE_ID for New Profile. The game pushes its edit route (`/profile/<id>`), which renders
   // EditProfileScreen with that id - the same way hud's Settings takes `onShowProfiles`.
   onEdit: (profileId: string) => void
-  // Rendered inline, before the "Profiles" title, in the header row (in a landscape window in the
+  // Rendered inline, before the "Profiles" title, in the header row (in a wide window in the
   // corner, beside the page) - a plain rendering slot, not an onBack-style callback: this component
   // doesn't know or care that it's a back button, only that the host wants something shown there.
   // Omit to hide the slot.
@@ -40,7 +40,7 @@ export interface ProfilesManagerProps {
   // 'headlineSmall' (this screen's own default, below), matching @rific/dialogs' Page's own settled
   // default - this title sits next to a small headerLeft back-button glyph the same way.
   titleVariant?: MD3TextVariant
-  // Cap on the roster's width in a landscape window only, centered (the same as @rific/dialogs' Page: a
+  // Cap on the roster's width, centered (the same as @rific/dialogs' Page: a
   // host's own capped column would move headerLeft in from the window's corner with the roster).
   // Omit for no cap.
   maxContentWidth?: number
@@ -60,7 +60,7 @@ const profileRow = (profile: Profile): Row => ({ kind: 'profile', profile })
 // (`profiles`), callbacks out, so a host renders it as a routed screen's body inside its own wrapper
 // (back button, persistence) - or uses ProfilesScreen, which is that wrapper.
 //
-// In a landscape window there is no header band, as on @rific/dialogs' Page (see landscapePage.ts):
+// In a wide window there is no header band, as on @rific/dialogs' Page (see widePage.ts):
 // headerLeft stands in the window's corner and the roster beside it runs the window's whole height,
 // the title its first line. One element tree either way, so turning the phone remounts no row.
 export function ProfilesManager({ profiles, onEdit, headerLeft, fg: fgOverride, titleVariant = 'headlineSmall', maxContentWidth }: ProfilesManagerProps) {
@@ -70,9 +70,7 @@ export function ProfilesManager({ profiles, onEdit, headerLeft, fg: fgOverride, 
   // titleVariant's type, as @rific/dialogs' Page and the shell's loadout header letter theirs.
   const { title: lettering } = useLettering()
   const fg = fgOverride ?? (dark ? '#FFFFFF' : '#000000')
-  const { width, height } = useWindowDimensions()
-  const landscape = width > height
-  const side = landscape ? landscapeSide(width, insets, headerLeft ? BACK_GUTTER : CONTENT_SIDE, maxContentWidth) : CONTENT_SIDE
+  const { wide, side } = pageLayout(useWindowDimensions(), insets, headerLeft ? BACK_GUTTER : CONTENT_SIDE, maxContentWidth)
 
   const groups = useMemo(() => groupProfiles(profiles), [profiles])
   const ownerId = getOwner(profiles)?.id
@@ -86,15 +84,15 @@ export function ProfilesManager({ profiles, onEdit, headerLeft, fg: fgOverride, 
 
   return (
     <View style={styles.screen}>
-      <View style={[styles.header, landscape && styles.corner, { paddingTop: 8 + insets.top, paddingLeft: 8 + insets.left }]} pointerEvents={landscape ? 'box-none' : undefined}>
+      <View style={[styles.header, wide && styles.corner, { paddingTop: 8 + insets.top, paddingLeft: 8 + insets.left }]} pointerEvents={wide ? 'box-none' : undefined}>
         {headerLeft}
-        {!landscape && title}
+        {!wide && title}
       </View>
 
       {/* The rows fade out at an edge while there is more past it, the same cue as the Settings
       sheet and the Achievements screen (Jay, 2026-10-16: every scrolling screen alike). */}
-      <FadingScrollView style={[styles.screen, landscape && { marginTop: insets.top }]} contentContainerStyle={[styles.content, landscape && styles.contentTop, { paddingBottom: 32 + insets.bottom, paddingHorizontal: side }]} showsVerticalScrollIndicator={false}>
-        {landscape && <View style={styles.firstLine}>{title}</View>}
+      <FadingScrollView style={[styles.screen, wide && { marginTop: insets.top }]} contentContainerStyle={[styles.content, wide && styles.contentTop, { paddingBottom: 32 + insets.bottom, paddingHorizontal: side }]} showsVerticalScrollIndicator={false}>
+        {wide && <View style={styles.firstLine}>{title}</View>}
         {rows.map((row) => {
           if (row.kind === 'new') {
             return (

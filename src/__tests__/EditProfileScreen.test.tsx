@@ -465,8 +465,8 @@ describe("EditProfileScreen: on a host's own text color", () => {
   })
 })
 
-// @rific/dialogs' Page in a window wider than tall (landscapePage.ts): no header band.
-describe('EditProfileScreen: in a landscape window', () => {
+// @rific/dialogs' Page in a wide window (widePage.ts): no header band.
+describe('EditProfileScreen: in a wide window', () => {
   const turn = (width: number, height: number, insets = { top: 0, bottom: 0, left: 0, right: 0 }) => {
     jest.mocked(useWindowDimensions).mockReturnValue({ width, height, scale: 3, fontScale: 1 })
     jest.mocked(useSafeAreaInsets).mockReturnValue(insets)
@@ -514,8 +514,17 @@ describe('EditProfileScreen: in a landscape window', () => {
     expect(content()).toMatchObject({ paddingLeft: 20, paddingRight: 20 })
   })
 
+  // Jay, 2027-01-01: an upright iPad's Profiles has no header band, so neither has the screen it opens.
+  it('has the corners and the title by the chip on an iPad held upright too', () => {
+    turn(1032, 1376, { top: 24, bottom: 20, left: 0, right: 0 })
+    renderScreen()
+    expect(flat(header().style)).toMatchObject({ position: 'absolute', left: 0, right: 0 })
+    expect(flattenText(children(chipRow())[0])).toBe('New Profile')
+    expect(content()).toMatchObject({ paddingTop: 14, paddingLeft: 216, paddingRight: 216 })
+  })
+
   it("keeps the form clear of both corners and each side's inset, the same on both sides", () => {
-    turn(874, 402, { top: 0, bottom: 21, left: 62, right: 34 })
+    turn(800, 360, { top: 0, bottom: 21, left: 62, right: 34 })
     renderScreen()
     expect(content()).toMatchObject({ paddingLeft: 60 + 62, paddingRight: 60 + 62 })
 

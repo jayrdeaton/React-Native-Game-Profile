@@ -62,7 +62,7 @@ src/
   EditProfileScreen.tsx     - one profile's Edit Profile screen, for a game's route: the drafts, saving (back arrow, Done, the tag's Return, and on unmount for a swipe or back button), the delete confirm (@rific/dialogs' ConfirmDialog), NEW_PROFILE_ID and ProfileEditPatch; see "The Edit Profile screen" below
   EditProfile.tsx           - internal (not exported from index.ts): what EditProfileScreen draws (back arrow, title, Done, the big chip, Name, Tag with its hint, the Color grid, Delete Profile) and the grid's pure layout helpers (editSwatches, gridColumns, gridLayout)
   EditProfileSection.tsx    - EditProfileSection/EditProfileRow/useEditProfileColors for a game's own sections on Edit Profile (exported), and the internal SectionLabel every heading on the screen draws with (Name, Tag, Color and a game's), in the label lettering
-  landscapePage.ts          - internal: the page both screens are in a landscape window (hud's BaseStatsScreen's numbers, landscapeSide); see "Profiles and Edit Profile sideways have no header band" below
+  widePage.ts               - internal: the page both screens are in a wide window (@rific/dialogs' Page's numbers, pageLayout); see "Profiles and Edit Profile sideways have no header band" below
   ProfilesScreen.tsx        - routed screen shell wrapping ProfilesManager: container View + theme-derived bg/fg + back button (see "Profiles screen extraction" below)
   __mocks__/
     react-native.ts         - jest mock: StyleSheet, Platform, Appearance, View/ScrollView/Pressable/useWindowDimensions stubs
@@ -357,6 +357,14 @@ Jay wants every pack's custom fonts everywhere they belong, fixed in one pass wi
 
 Jay, on PuckTastic's loadout: the seat buttons should say what they are, like the stats screen's PLAYER and GAME pills (OptionPicker's `caption`, 0.21.0). `ProfilePicker`'s `caption` hands the same line to `PickerMenu` (which already drew `OptionPicker`'s): small capitals over the trigger's label, in the label lettering, read caption first ("PLAYER, AMY"). The shell puts PLAYER over seat 1's button on Home and in a loadout, PLAYER 1 and PLAYER 2 in 2 Player's halves, and OPPONENT over player 1's opponent button (an `OptionPicker`); hud's `PlayerSetupPanel` passes it through. Tests: `ProfilePicker.test.tsx`' "captions its label with the seat" and "draws no caption without one".
 
+
+## The same page on an iPad held upright (2027-01-01, released in 0.40.0)
+
+Jay, asked whether Stats and Profiles should stop at 640pt wide on an upright iPad, where they ran the full width: yes. `@rific/dialogs` 0.3.0's `Page` counts a window as wide when it's wider than tall, or has room for the corner's gutter beside `maxContentWidth`, and both screens here follow the same rule (`pageLayout` in `widePage.ts`, which was `landscapePage.ts`). So an iPad's pages are the same both ways up, and turning it moves nothing but the margins.
+
+- **`maxContentWidth` caps in every window now,** not only a landscape one. Without it an upright roster still runs the full width, under its header band.
+- **Edit Profile takes no cap from a host,** so it uses 640 of its own (`PAGE_MAX_WIDTH`) to turn wide at the same window as the roster the shell caps. Its form is still 480.
+- **Tests:** the iPads (1032x1376, 744x1133) and a 700pt window in `ProfilesManager.test.tsx`, an upright iPad in `EditProfileScreen.test.tsx`.
 
 ## Profiles and Edit Profile sideways have no header band (2026-11-30, released in 0.30.0)
 
