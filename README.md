@@ -190,7 +190,7 @@ see its own doc comment for why that component is generic over your own `Profile
   tall, or with room for the corner beside that cap (an iPad held upright), there is no header band, as on `@rific/dialogs`'
   `Page`: `headerLeft` stands in the window's corner and the roster runs the window's
   whole height beside it, the title its first line. Cap it with `maxContentWidth`, not a column of your
-  own, which would bring `headerLeft` in from the corner.
+  own: the roster fits itself to one (0.40.1), but `headerLeft` comes in from the corner with it.
 - **`EditProfileScreen`**: one profile's own screen, for your edit route to render with the route's
   id: a back arrow and the title (Edit Profile, or New Profile) with Done (a check) on the right, the profile's
   chip big at the top as it will look, then **Name** (with a hint: "Only friends you invite online see
@@ -208,8 +208,8 @@ see its own doc comment for why that component is generic over your own `Profile
   `defaultColor`, or a profile's saved color) leads the grid, picked, so another can be tried and the
   original picked again; the form is held to a 480pt column in a wide window. In a window wider than
   tall, or as wide as an iPad's held upright, there is no header band: the back arrow and Done stand in the window's corners, and the form runs
-  its whole height between them, the title at the chip's left (give the screen the whole window, not a
-  capped column). `EditProfileScreenProps`:
+  its whole height between them, the title at the chip's left (give the screen the whole window: in a
+  capped column the form fits, since 0.40.1, but the two buttons come in with it). `EditProfileScreenProps`:
   `profileId` (a profile's id, or `NEW_PROFILE_ID`; an id the roster doesn't have leaves at once
   through `onBack`, saving nothing), `profiles` (render the screen once the roster has loaded),
   `defaultColor` (a new profile's color, required), `onCreate(patch)` and `onSave(id, patch)` (a

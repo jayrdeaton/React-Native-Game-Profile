@@ -111,8 +111,10 @@ export function SegmentedPicker({ id, host, segments, section, label, sizingLabe
               )
             })}
           </View>
+          {/* One line in all the width there is, and smaller before it's cut: on an Android phone "3 or 4 need a bigger
+          screen" lost its last letters (DuelTastic, 2027-01-01), and with them the reason. */}
           {row.note ? (
-            <Text style={[styles.note, { color: fg }]} numberOfLines={1}>
+            <Text style={[styles.note, { color: fg }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
               {row.note}
             </Text>
           ) : null}
@@ -143,7 +145,6 @@ const styles = StyleSheet.create({
     height: NOTE_HEIGHT,
     lineHeight: NOTE_HEIGHT,
     opacity: 0.7,
-    paddingHorizontal: 12,
     textAlign: 'center'
   },
   segment: {

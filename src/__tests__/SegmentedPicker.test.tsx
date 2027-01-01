@@ -172,6 +172,8 @@ it('draws each row under its heading, and a count that cannot be picked faded an
   expect(drawn.indexOf('People')).toBeLessThan(drawn.indexOf('3 or 4 players need a bigger screen'))
   expect(drawn.indexOf('3 or 4 players need a bigger screen')).toBeLessThan(drawn.indexOf('CPUs'))
   expect(pressable('3 people')?.disabled).toBe(true)
+  // Smaller before it's cut: on an Android phone its end was missing (DuelTastic, 2027-01-01).
+  expect((Text as unknown as jest.Mock).mock.calls.map(([props]) => props).find((props) => props.children === '3 or 4 players need a bigger screen')).toMatchObject({ numberOfLines: 1, adjustsFontSizeToFit: true })
   expect(pressable('3 people')?.accessibilityState).toMatchObject({ disabled: true })
   // Faded whole, as a picked one would be with its fill
   expect(StyleSheet.flatten(pressable('3 people')?.style)).toMatchObject({ opacity: 0.35 })

@@ -4,7 +4,7 @@ import { Button, IconButton, TouchableRipple } from '@rific/feedback-press'
 import { useFocusChain } from '@rific/focus-chain'
 import { FadingScrollView } from '@rific/scroll-view/fading'
 import { type ReactNode, useMemo, useState } from 'react'
-import { KeyboardAvoidingView, type LayoutChangeEvent, Platform, StyleSheet, useWindowDimensions, View } from 'react-native'
+import { KeyboardAvoidingView, type LayoutChangeEvent, Platform, StyleSheet, View } from 'react-native'
 import { Icon, Text, TextInput } from 'react-native-paper'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
@@ -13,7 +13,7 @@ import { IdentityChip } from './IdentityChip'
 import { useProfileSwatchRenderer } from './ProfileColorContext'
 import { isValidTag, MAX_PROFILE_NAME_LENGTH } from './profilesValidation'
 import { drawSwatch, SwatchLayer } from './SwatchLayer'
-import { BACK_GUTTER, CONTENT_SIDE, FIRST_LINE_HEIGHT, FIRST_LINE_TOP, pageLayout } from './widePage'
+import { BACK_GUTTER, CONTENT_SIDE, FIRST_LINE_HEIGHT, FIRST_LINE_TOP, pageLayout, useRoom } from './widePage'
 
 // The chip at the top: the profile as it will look, big enough to read its tag at a glance.
 export const EDIT_CHIP_SIZE = 96
@@ -144,9 +144,9 @@ export function EditProfile({ isNew, draftName, onNameChange, draftTag, onTagCha
   const insets = useSafeAreaInsets()
   // The title in the game's own lettering, as the roster's (ProfilesManager).
   const { title: lettering } = useLettering()
-  const window = useWindowDimensions()
-  // Wide at the same windows as the roster, whose cap the shell gives it. The form holds itself to its own column inside that.
-  const { wide, side } = pageLayout(window, insets, BACK_GUTTER, PAGE_MAX_WIDTH)
+  const { room, onLayout } = useRoom()
+  // Wide in the same room as the roster, whose cap the shell gives it. The form holds itself to its own column inside that.
+  const { wide, side } = pageLayout(room, insets, BACK_GUTTER, PAGE_MAX_WIDTH)
   const textColors = useMemo(() => ({ fg, fgMuted }), [fg, fgMuted])
   const register = useFocusChain()
   const name = register()
@@ -158,11 +158,11 @@ export function EditProfile({ isNew, draftName, onNameChange, draftTag, onTagCha
   const tagInvalid = !isValidTag(draftTag)
   const drawn = colorPreview ? colorPreview(draftColor) : draftColor
   const preview = colorPreview ?? ((hex: string) => hex)
-  // The grid's width before it has measured itself (the window less the padding, up to the form's
+  // The grid's width before it has measured itself (the page's room less the padding, up to the form's
   // column), so its first frame is already laid out; onLayout corrects it inside a narrower host.
   const sideLeft = wide ? side : CONTENT_SIDE + insets.left
   const sideRight = wide ? side : CONTENT_SIDE + insets.right
-  const estimatedWidth = Math.min(EDIT_FORM_MAX_WIDTH, window.width - sideLeft - sideRight)
+  const estimatedWidth = Math.min(EDIT_FORM_MAX_WIDTH, room.width - sideLeft - sideRight)
   // Two lines beside the chip if it needs them (a wide lettering, large text): the row is the chip's
   // height anyway.
   const title = (
@@ -172,7 +172,7 @@ export function EditProfile({ isNew, draftName, onNameChange, draftTag, onTagCha
   )
 
   return (
-    <View style={styles.screen}>
+    <View onLayout={onLayout} style={styles.screen}>
       <View style={[styles.header, wide && styles.corners, { paddingTop: 8 + insets.top, paddingLeft: 8 + insets.left, paddingRight: 8 + insets.right }]} pointerEvents={wide ? 'box-none' : undefined}>
         {/* The back arrow ProfilesScreen draws, in the same place as the roster's headerLeft, so the
         corner holds still as the roster gives way to this screen. */}

@@ -523,6 +523,29 @@ describe('EditProfileScreen: in a wide window', () => {
     expect(content()).toMatchObject({ paddingTop: 14, paddingLeft: 216, paddingRight: 216 })
   })
 
+  // HexFleet's pages are a 720 column, and there the fields were a letter wide (2027-01-01).
+  it("goes by the room it's given in a column narrower than the window", () => {
+    turn(1440, 900)
+    renderScreen()
+    expect(content()).toMatchObject({ paddingLeft: 420, paddingRight: 420 })
+
+    const outer = findLastProps(mockView, (props) => props.onLayout && !props.accessibilityRole)
+    act(() => outer.onLayout({ nativeEvent: { layout: { width: 720, height: 900 } } }))
+    expect(content()).toMatchObject({ paddingLeft: 60, paddingRight: 60 })
+  })
+
+  // A browser's window growing measures the page before it says its own new size, and never again once the column has stopped growing.
+  it('keeps to its column when the window grows after the page was measured', () => {
+    turn(700, 900)
+    const { rerender, props } = renderScreen()
+    const outer = findLastProps(mockView, (viewProps) => viewProps.onLayout && !viewProps.accessibilityRole)
+    act(() => outer.onLayout({ nativeEvent: { layout: { width: 720, height: 900 } } }))
+
+    turn(1440, 900)
+    rerender(<EditProfileScreen {...props} />)
+    expect(content()).toMatchObject({ paddingLeft: 60, paddingRight: 60 })
+  })
+
   it("keeps the form clear of both corners and each side's inset, the same on both sides", () => {
     turn(800, 360, { top: 0, bottom: 21, left: 62, right: 34 })
     renderScreen()

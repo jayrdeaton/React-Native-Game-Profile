@@ -3,7 +3,7 @@ import { useLettering } from '@rific/dialogs'
 import { TouchableRipple } from '@rific/feedback-press'
 import { FadingScrollView } from '@rific/scroll-view/fading'
 import { ReactNode, useMemo } from 'react'
-import { StyleSheet, useWindowDimensions, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 import { Icon, Text } from 'react-native-paper'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
@@ -12,7 +12,7 @@ import { groupProfiles, hasFavoritesDivider } from './favorites'
 import { getOwner } from './owner'
 import { ProfileChip } from './ProfileChip'
 import { Profile } from './types'
-import { BACK_GUTTER, CONTENT_SIDE, FIRST_LINE_HEIGHT, FIRST_LINE_TOP, pageLayout } from './widePage'
+import { BACK_GUTTER, CONTENT_SIDE, FIRST_LINE_HEIGHT, FIRST_LINE_TOP, pageLayout, useRoom } from './widePage'
 
 // Shared by the New Profile row's own dashed circle and every profile row's own ProfileChip - one
 // size for every circle on this screen, rather than each picking its own.
@@ -70,7 +70,8 @@ export function ProfilesManager({ profiles, onEdit, headerLeft, fg: fgOverride, 
   // titleVariant's type, as @rific/dialogs' Page and the shell's loadout header letter theirs.
   const { title: lettering } = useLettering()
   const fg = fgOverride ?? (dark ? '#FFFFFF' : '#000000')
-  const { wide, side } = pageLayout(useWindowDimensions(), insets, headerLeft ? BACK_GUTTER : CONTENT_SIDE, maxContentWidth)
+  const { room, onLayout } = useRoom()
+  const { wide, side } = pageLayout(room, insets, headerLeft ? BACK_GUTTER : CONTENT_SIDE, maxContentWidth)
 
   const groups = useMemo(() => groupProfiles(profiles), [profiles])
   const ownerId = getOwner(profiles)?.id
@@ -83,7 +84,7 @@ export function ProfilesManager({ profiles, onEdit, headerLeft, fg: fgOverride, 
   )
 
   return (
-    <View style={styles.screen}>
+    <View onLayout={onLayout} style={styles.screen}>
       <View style={[styles.header, wide && styles.corner, { paddingTop: 8 + insets.top, paddingLeft: 8 + insets.left }]} pointerEvents={wide ? 'box-none' : undefined}>
         {headerLeft}
         {!wide && title}

@@ -327,6 +327,30 @@ describe('ProfilesManager', () => {
       }
     })
 
+    // HexFleet's pages are a 720 column (2027-01-01).
+    it("goes by the room it's given in a column narrower than the window, and by the window again once it fills it", () => {
+      const lay = (width: number, height: number) =>
+        act(() =>
+          (View as unknown as jest.Mock).mock.calls
+            .filter(([props]) => props.onLayout)
+            .at(-1)![0]
+            .onLayout({ nativeEvent: { layout: { width, height } } })
+        )
+      turn(1440, 900)
+      renderManager({ headerLeft: BACK, maxContentWidth: 640 })
+      expect(scroller().content.paddingHorizontal).toBe(420)
+
+      lay(720, 900)
+      expect(scroller().content.paddingHorizontal).toBe(60)
+
+      // Hidden: no size to go by, so the last one stands.
+      lay(0, 0)
+      expect(scroller().content.paddingHorizontal).toBe(60)
+
+      lay(1440, 900)
+      expect(scroller().content.paddingHorizontal).toBe(420)
+    })
+
     it('upright with no room beside the cap, keeps the header band and still caps the roster', () => {
       turn(700, 1000)
       renderManager({ headerLeft: BACK, maxContentWidth: 640 })
